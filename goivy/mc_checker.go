@@ -54,9 +54,9 @@ type ModelChecker interface {
 	Scrape(alltext string) bool
 }
 
-// ABCModelChecker implements ModelChecker using the ABC tool.
+// ABCModelChecker selects the built-in ABC backend for this build.
 type ABCModelChecker struct {
-	// ABCPath overrides the default ABC binary path.
+	// ABCPath overrides the ABC binary path in classic_z3 builds.
 	ABCPath string
 }
 
@@ -85,7 +85,13 @@ func RunABC(aigerStr string, checker ModelChecker, mod *Module) (*MCCheckResult,
 	if checker == nil {
 		checker = &ABCModelChecker{}
 	}
-	result, err := fileops.RunAigerModelChecker(aigerStr, checker.Cmd, checker.Scrape)
+	var result *fileops.AigerModelCheckResult
+	var err error
+	if abc, ok := checker.(*ABCModelChecker); ok {
+		result, err = abc.run(aigerStr)
+	} else {
+		result, err = fileops.RunAigerModelChecker(aigerStr, checker.Cmd, checker.Scrape)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -158,12 +164,12 @@ func MCCheckIsolate(mod *Module, method string) (*MCCheckResult, error) {
 	aigerStr := result.Aiger.String()
 	xtracer.Trace("mc.CheckIsolate postToAiger aigerLen=%d", len(aigerStr))
 
-	if mod.Cfg.MCVerbose {
+	if abcUsesExternalTools && mod.Cfg.MCVerbose {
 		fmt.Printf("aigtoaig_path:%s\n", "aigtoaig")
 	}
 
 	checker := &ABCModelChecker{}
-	mcResult, err := fileops.RunAigerModelChecker(aigerStr, checker.Cmd, checker.Scrape)
+	mcResult, err := checker.run(aigerStr)
 	if err != nil {
 		xtracer.Trace("mc.CheckIsolate EXIT proved=false err=%v", err)
 		return nil, err

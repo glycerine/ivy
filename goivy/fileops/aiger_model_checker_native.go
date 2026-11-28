@@ -10,17 +10,8 @@ import (
 	"strings"
 )
 
-// AigerModelCheckResult is the raw result from running an external
-// file-oriented AIGER model checker. Ivy-level trace decoding stays in goivy.
-type AigerModelCheckResult struct {
-	Proved  bool
-	Output  string
-	Witness []byte
-	Error   error
-}
-
 // RunAigerModelChecker writes an AIGER program to temporary files, optionally
-// converts it through aigtoaig, runs the model-checker command, and reads back
+// converts it to binary AIGER, runs the model-checker command, and reads back
 // the witness file when the scrape function does not report a proof.
 func RunAigerModelChecker(aigerStr string, cmd func(aigfilename, outfilename string) []string, scrape func(string) bool) (*AigerModelCheckResult, error) {
 	if cmd == nil {
@@ -47,7 +38,7 @@ func RunAigerModelChecker(aigerStr string, cmd func(aigfilename, outfilename str
 
 	aigName := strings.TrimSuffix(aagName, ".aag") + ".aig"
 	defer os.Remove(aigName)
-	if err := exec.Command("aigtoaig", aagName, aigName).Run(); err != nil {
+	if err := convertAiger(aagName, aigName); err != nil {
 		aigName = aagName
 	}
 
