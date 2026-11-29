@@ -196,6 +196,11 @@ make test
 make test-web
 ~~~
 
+to launch the web app GUI:
+~~~
+make prod
+~~~
+
 binaries built:
 ~~~
 # the main tools
