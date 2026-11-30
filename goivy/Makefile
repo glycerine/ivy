@@ -205,7 +205,7 @@ build: # grammer_gen
 	go install  -tags xtrace_off ./cmd/ivy2rtl
 	go install  -tags xtrace_off ./cmd/rtlil_eqv
 
-classic_z3: # link against C++ Z3 instead of the default g3 (our port of Z3 to Go).
+classic_z3: # link with CGO against C++ Z3 instead of the default g3 (our port of Z3 to Go).
 	go install  -tags xtrace_off,classic_z3 ./cmd/ivy-repl
 	go install  -tags xtrace_off,classic_z3 ./cmd/ivyweb
 	go install  -tags xtrace_off,classic_z3 ./cmd/goivy_check
