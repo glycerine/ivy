@@ -60,6 +60,8 @@ github.com/glycerine/g3/pkg v0.2.22 h1:7CbNFnvX3OeGIAsG9w6sM0zEaeeF7Hhs8Kr07ZMhD
 github.com/glycerine/g3/pkg v0.2.22/go.mod h1:XHZ8onQk90qifubbr11sA/3BnEDqL9hxQP1wrAyxbIQ=
 github.com/glycerine/g3/pkg v0.2.27 h1:OGINYOO7hA2DByObqk4uRTHxeM6PZ7USZsPX1bFtxiA=
 github.com/glycerine/g3/pkg v0.2.27/go.mod h1:XHZ8onQk90qifubbr11sA/3BnEDqL9hxQP1wrAyxbIQ=
+github.com/glycerine/g3/pkg v0.2.28 h1:fWONVIFRtStzc3Q/uNbip2xsV9BNymgpTxRkFfsgWTE=
+github.com/glycerine/g3/pkg v0.2.28/go.mod h1:XHZ8onQk90qifubbr11sA/3BnEDqL9hxQP1wrAyxbIQ=
 github.com/glycerine/goconvey v0.0.0-20190410193231-58a59202ab31 h1:gclg6gY70GLy3PbkQ1AERPfmLMMagS60DKF78eWwLn8=
 github.com/glycerine/goconvey v0.0.0-20190410193231-58a59202ab31/go.mod h1:Ogl1Tioa0aV7gstGFO7KhffUsb9M4ydbEbbxpcEDc24=
 github.com/glycerine/greenpack v0.541.0 h1:27vVEEmJTCXfRz7EiHqkAY+uXM54rUKHEAXxqPLC+QE=

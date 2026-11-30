@@ -9,7 +9,7 @@ require (
 	github.com/glycerine/abcgo v0.9.2
 	github.com/glycerine/blake2b v0.0.0-20151022103502-3c8c640cd7be
 	github.com/glycerine/blake3 v1.5.2
-	github.com/glycerine/g3/pkg v0.2.27
+	github.com/glycerine/g3/pkg v0.2.28
 	github.com/glycerine/goconvey v0.0.0-20190410193231-58a59202ab31
 	github.com/glycerine/greenpack v0.541.0
 	github.com/glycerine/idem v0.20.7
