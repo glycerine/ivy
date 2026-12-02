@@ -511,3 +511,9 @@ Both proof commands now use the module-aware Boolean formula compiler used by gr
 **Fixed.** For a four-bit variable initialized to `18446744073709551617`, GoIvy's ABC backend proved `invariant x = 0` and rejected `x = 1`. The decimal scanner overflowed a machine integer and its error was ignored. Python Ivy's ABC run showed `x = 1` immediately after initialization.
 
 The AIG encoder now reads decimal numerals at arbitrary precision, takes the declared number of bits, and reports malformed input. `TestMCChecksWideDecimalInitializer` exercises both verdicts through the checker. `TestEncoderPreservesDecimalBits` covers 65-bit constants, sign extension, malformed numerals, and nullary applications.
+
+## ABC treated distinct 65-bit words as equal
+
+**Fixed.** With `x` initialized to `18446744073709551617`, the checker proved that it equaled `18446744073709551616`. Both operands have their high bit set. Computing the size of the bit-vector domain overflowed, and equality took the branch that groups unused enumeration encodings together. Python ABC reported the unequal values.
+
+The AIG encoder now compares bit-vectors bit for bit. Only enumerations and ranges need the special treatment of unused encodings. `TestMCComparesAllBitsOfWideWords` checks both the unequal and equal cases through ABC.

@@ -58,6 +58,23 @@ func TestEncoderPreservesDecimalBits(t *testing.T) {
 	}
 }
 
+func TestMCComparesAllBitsOfWideWords(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const src = "#lang ivy1.7\ntype word\ninterpret word -> bv[65]\nindividual x:word\nafter init {x := 18446744073709551617}\naction tick = {x := 18446744073709551617}\nexport tick\ninvariant x = "
+	for _, test := range []struct {
+		value   string
+		matches bool
+	}{{"18446744073709551616", false}, {"18446744073709551617", true}} {
+		cfg := NewConfig()
+		cfg.OptMC = true
+		err := StartSourceWithConfig("wide.ivy", src+test.value+"\n", cfg)
+		var cex *MCCounterexampleFailure
+		if test.matches && err != nil || !test.matches && !errors.As(err, &cex) {
+			t.Errorf("x = %s: expected match=%t, got %v", test.value, test.matches, err)
+		}
+	}
+}
+
 // evalConstLit evaluates a literal in a circuit that has no real inputs
 // (only constant True/False connections). It runs simulation with all-zero inputs.
 func evalConstLit(a *Aiger, lit int) byte {

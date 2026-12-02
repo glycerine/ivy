@@ -263,11 +263,7 @@ func (e *Encoder) EncodeEquality(nvals int, eterms ...[]int) []int {
 		return e.True()
 	}
 	x, y := eterms[0], eterms[1]
-	iffBits := make([]int, len(x))
-	for i := range x {
-		iffBits[i] = e.Sub.Iff(x[i], y[i])
-	}
-	eqs := e.Sub.Andl(iffBits...)
+	eqs := e.Sub.Andl(e.IffMulti(x, y)...)
 
 	geBits := make([]int, len(eterms))
 	for i, et := range eterms {
@@ -518,8 +514,19 @@ func (e *Encoder) evalRec(expr Expr, getdef GetDefFunc) ([]int, error) {
 		if err != nil {
 			return nil, err
 		}
-		nvals := getSortSizeWithInterp(t.T1.NodeSort(), e.Interp)
-		return e.EncodeEquality(nvals, lhs, rhs), nil
+		switch domain := GetSortTheory(t.T1.NodeSort(), e.Interp).(type) {
+		case *LogicEnumeratedSort:
+			return e.EncodeEquality(len(domain.Extension), lhs, rhs), nil
+		case *RangeSort:
+			ub, err := strconv.Atoi(domain.UbString())
+			if err != nil {
+				return nil, fmt.Errorf("invalid range sort upper bound: %s", domain.UbString())
+			}
+			return e.EncodeEquality(ub+1, lhs, rhs), nil
+		default:
+			// Every bit pattern is distinct for bit-vectors and Booleans.
+			return []int{e.Sub.Andl(e.IffMulti(lhs, rhs)...)}, nil
+		}
 
 	default:
 		return nil, fmt.Errorf("eval: unimplemented op in aiger output: %T", expr)
@@ -620,35 +627,6 @@ func getEncodingBits(s Sort) int {
 	}
 	// Default: 1 bit for boolean, more for numeric types
 	return 1
-}
-
-// getSortSize returns the number of values in a sort (for equality encoding).
-func getSortSize(s Sort) int {
-	if es, ok := s.(*LogicEnumeratedSort); ok {
-		return len(es.Extension)
-	}
-	return 2 // boolean
-}
-
-func getSortSizeWithInterp(s Sort, interp map[string]interface{}) int {
-	if interp != nil {
-		switch t := GetSortTheory(s, interp).(type) {
-		case *LogicEnumeratedSort:
-			return len(t.Extension)
-		case *RangeSort:
-			ub, err := strconv.Atoi(t.UbString())
-			if err == nil {
-				return ub + 1
-			}
-		case *BooleanSort:
-			return 2
-		case *Theory:
-			if t.Kind == BitVectorKind {
-				return 1 << t.Bits()
-			}
-		}
-	}
-	return getSortSize(s)
 }
 
 var mcDecimalLiteral = regexp.MustCompile(`^[+-]?[0-9]+(_[0-9]+)*$`)
