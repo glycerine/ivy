@@ -1784,7 +1784,7 @@ func (s *Solver) FilterRedundantFacts(clauses *Clauses, axioms *Clauses) (*Claus
 		alits[i] = alit
 		zn, err := s.formulaToZ3(nf)
 		if err != nil {
-			continue
+			return nil, err
 		}
 		// Or(Not(alit), Not(neg_fmla)) means: if alit is true, neg_fmla must be false
 		z3solver.Assert(ctx.Or(ctx.Not(alit), ctx.Not(zn)))

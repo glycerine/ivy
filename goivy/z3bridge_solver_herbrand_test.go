@@ -61,6 +61,9 @@ func TestModelExtractionReportsTranslationErrors(t *testing.T) {
 		{"implied diagram clauses", func() (*Clauses, error) {
 			return s.ClausesModelToDiagramFull(TrueClauses(nil), nil, bad, nil, nil, false, true, false)
 		}},
+		{"negative model fact", func() (*Clauses, error) {
+			return s.FilterRedundantFacts(FormulaToClauses(&LogicNot{Body: bad.ToFormula()}, nil), TrueClauses(nil))
+		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := tc.get()

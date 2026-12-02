@@ -439,3 +439,9 @@ The interpreter now carries both valuations into the graph counterexample. `Test
 **Fixed.** A failing action executed from graph state 0 returned a counterexample whose predecessor had ID -1. Translating the interpreter error back into graph data created a copy of the original predecessor. Python returns the graph node where the action failed.
 
 Local safety checking now reuses the graph states it converted when translating a failure back. The action counterexample regression checks that its predecessor is the original graph node.
+
+## Model filtering accepted an untranslated negative fact
+
+**Fixed.** The redundancy filter returned a diagram containing `~(0xfz = 0)` in an integer interpretation without reporting the invalid numeral. It had skipped the failing translation and queried a solver assumption with no associated formula. Python translates each negative fact before checking redundancy.
+
+The filter now returns the translation error. `TestModelExtractionReportsTranslationErrors` exercises the negative-fact path alongside the other model and diagram entry points.
