@@ -2,6 +2,38 @@ package goivy
 
 import "testing"
 
+func TestGoalSubgoalsComparesSchemaDeclarations(t *testing.T) {
+	cfg := NewAstConfig()
+	p, q := NewConst("p", Boolean), NewConst("q", Boolean)
+	item, other := &UninterpretedSort{Name: "item"}, &UninterpretedSort{Name: "other"}
+	a := NewConst("a", item)
+	decl := cfg.NewConstantDecl(cfg.NewCompiledNode(a))
+	for _, tc := range []struct {
+		name                string
+		required, available Node
+		want                int
+	}{
+		{"different symbol", decl, cfg.NewConstantDecl(NewConst("b", item)), 1},
+		{"different symbol sort", decl, cfg.NewConstantDecl(NewConst("a", other)), 1},
+		{"different sort declaration", cfg.NewCompiledNode(item), other, 1},
+		{"different declaration kind", decl, item, 1},
+		{"fresh declaration", cfg.NewFreshConstantDecl(a), decl, 1},
+		{"equivalent symbol", decl, cfg.NewConstantDecl(NewConst("a", &UninterpretedSort{Name: "item"})), 0},
+		{"equivalent sort", cfg.NewCompiledNode(item), &UninterpretedSort{Name: "item"}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			required := cfg.NewLabeledFormula(cfg.NewAtom("required"), cfg.NewSchemaBody(tc.required, q))
+			available := cfg.NewLabeledFormula(cfg.NewAtom("available"), cfg.NewSchemaBody(tc.available, q))
+			schema := cfg.NewLabeledFormula(cfg.NewAtom("s"), cfg.NewSchemaBody(required, p))
+			goal := cfg.NewLabeledFormula(cfg.NewAtom("g"), cfg.NewSchemaBody(available, p))
+			got, err := GoalSubgoals(cfg, schema, goal, Location{})
+			if err != nil || len(got) != tc.want {
+				t.Fatalf("got %d subgoals, %v; want %d", len(got), err, tc.want)
+			}
+		})
+	}
+}
+
 func TestCompiledSchemaDeclarationsReachProofContext(t *testing.T) {
 	c := newTestCompiler()
 	cfg := c.Module.Cfg.AstCfg

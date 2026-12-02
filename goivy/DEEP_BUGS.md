@@ -29,3 +29,9 @@ Pruning now collects symbols from every retained premise, including compiled for
 **Fixed.** A schema declaring `type item` and `individual a : item` supplied neither declaration to an empty goal. Its local temporal proof module also lacked the parameter `a`. Compilation wraps sorts and declared symbols in `CompiledNode`. The proof code recognized the declarations but could not extract the wrapped values. Python Ivy returns both missing declarations and uses the declared constant as a local parameter.
 
 `GoalDefines` now unwraps both declaration forms. `TestCompiledSchemaDeclarationsReachProofContext` compiles both premises and checks missing declarations, already-provided declarations, and the parameter list of the temporal proof module.
+
+## Schema matching skipped obligations with different declarations
+
+**Fixed.** A required premise declaring `a : item` matched an available premise declaring `b : item` when their conclusions agreed. `GoalSubgoals` consequently returned zero obligations. Python Ivy’s `goals_eq_mod_alpha` compares declaration kinds, declared symbols and uninterpreted sorts before comparing conclusions.
+
+Schema matching now checks each declaration, including distinctions between fresh and ordinary constants. `TestGoalSubgoalsComparesSchemaDeclarations` verifies five formerly skipped obligations and two equivalent declarations that still discharge their obligations.

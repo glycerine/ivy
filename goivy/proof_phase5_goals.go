@@ -5,6 +5,7 @@ package goivy
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 
 	"github.com/glycerine/ivy/goivy/xtracer"
@@ -329,33 +330,11 @@ func GoalIsSchema(x *LabeledFormula) bool {
 // GoalsEqModAlpha checks if two goals are equivalent modulo alpha renaming.
 // Corresponds to Python's goals_eq_mod_alpha.
 func GoalsEqModAlpha(x, y *LabeledFormula) bool {
-	xIsSchema := GoalIsSchema(x)
-	yIsSchema := GoalIsSchema(y)
-	if xIsSchema {
-		if !yIsSchema {
-			return false
-		}
-		xps := GoalPrems(x)
-		yps := GoalPrems(y)
-		if len(xps) != len(yps) {
-			return false
-		}
-		for i := range xps {
-			xlf, xIsLF := xps[i].(*LabeledFormula)
-			ylf, yIsLF := yps[i].(*LabeledFormula)
-			if xIsLF != yIsLF {
-				return false
-			}
-			if xIsLF && yIsLF {
-				if !GoalsEqModAlpha(xlf, ylf) {
-					return false
-				}
-			}
-		}
-	} else {
-		if yIsSchema {
-			return false
-		}
+	if GoalIsSchema(x) != GoalIsSchema(y) {
+		return false
+	}
+	if !slices.EqualFunc(GoalPrems(x), GoalPrems(y), schemaPremisesEqual) {
+		return false
 	}
 	// Unwrap *ast.TemporalModels if present so equality compares the inner
 	// formulas. Mirrors Python's duck-typed access via goal_conc.
@@ -365,6 +344,44 @@ func GoalsEqModAlpha(x, y *LabeledFormula) bool {
 		return xConc == yConc
 	}
 	return EqualModAlpha(xConc, yConc)
+}
+
+func schemaPremisesEqual(x, y Node) bool {
+	x, y = unwrapCompiledNode(x), unwrapCompiledNode(y)
+	if reflect.TypeOf(x) != reflect.TypeOf(y) {
+		return false
+	}
+	switch p := x.(type) {
+	case *LabeledFormula:
+		return GoalsEqModAlpha(p, y.(*LabeledFormula))
+	case *UninterpretedSort:
+		return p.Equal(y.(*UninterpretedSort))
+	case *DerivedDecl:
+		return p.Storage == y.(*DerivedDecl).Storage
+	case *ConstantDecl:
+		q := y.(*ConstantDecl)
+		if p.Fresh != q.Fresh || p.Storage != q.Storage {
+			return false
+		}
+	case *ParameterDecl, *DestructorDecl, *ConstructorDecl:
+		// These are also ConstantDecl subclasses in Python.
+	default:
+		return true
+	}
+
+	xargs, yargs := x.Args(), y.Args()
+	if len(xargs) == 0 || len(yargs) == 0 {
+		return false
+	}
+	a, b := unwrapCompiledNode(xargs[0]), unwrapCompiledNode(yargs[0])
+	if e, ok := a.(Expr); ok {
+		f, ok := b.(Expr)
+		return ok && e.Equal(f)
+	}
+	if e, ok := a.(interface{ Equal(Node) bool }); ok {
+		return e.Equal(b)
+	}
+	return a == b
 }
 
 // IsLambdaPrem checks if a premise is a lambda function definition.
