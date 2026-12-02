@@ -97,28 +97,55 @@ func ReverseJoinConcreteClauses(state *InterpState, joinOf []*InterpState, claus
 	if clauses == nil {
 		clauses = state.Clauses
 	}
-	for _, s := range joinOf {
-		combined := AndClausesTyped(s.Clauses, clauses)
-		if !combined.IsFalse() {
-			return combined, s, nil
+	predecessors := make([]*Clauses, len(joinOf))
+	for i, s := range joinOf {
+		if s != nil {
+			predecessors[i] = s.Clauses
 		}
 	}
+	combined, i, err := ReverseJoinPredecessor(state.Domain, state.InScope, predecessors, clauses)
+	if err != nil {
+		return nil, nil, err
+	}
+	return combined, joinOf[i], nil
+}
 
-	// No compatible joined state found. Compute interpolant from
-	// the disjunction of all joined states vs the target clauses.
-	// Python: ivy_interp.py:258-262
-	axioms := state.Domain.BackgroundTheory(state.InScope)
-	interpreted := functionsToInterpreted(state.Domain.Functions)
-	clausesOfStates := make([]*Clauses, len(joinOf))
-	for i, s := range joinOf {
-		clausesOfStates[i] = s.Clauses
+// ReverseJoinPredecessor returns the first compatible predecessor's clauses
+// conjoined with the goal, and its index in the supplied slice.
+func ReverseJoinPredecessor(mod *Module, inScope map[string]bool, predecessors []*Clauses, goal *Clauses) (*Clauses, int, error) {
+	if mod == nil {
+		mod = New()
 	}
-	pre := OrClausesTyped(clausesOfStates...)
-	itp := Interpolant(state.Domain, pre, clauses, axioms, interpreted)
+	slv := NewSolver(mod, nil)
+	defer slv.Close()
+	bottom := FalseClauses(nil)
+	var excluded []*Clauses
+	for i, candidate := range predecessors {
+		if candidate == nil {
+			continue
+		}
+		combined := AndClausesTyped(candidate, goal)
+		if !combined.IsFalse() {
+			impossible, err := slv.ClausesImply(combined, bottom)
+			if err != nil {
+				return nil, -1, err
+			}
+			if !impossible {
+				return combined, i, nil
+			}
+		}
+		excluded = append(excluded, candidate)
+	}
+	// Python checks each predecessor against the target alone, then
+	// includes the background theory when computing an interpolant.
+	axioms := mod.BackgroundTheory(inScope)
+	interpreted := functionsToInterpreted(mod.Functions)
+	pre := OrClausesTyped(excluded...)
+	itp := Interpolant(mod, pre, goal, axioms, interpreted)
 	if itp != nil {
-		return nil, nil, &UnsatCoreWithInterpolant{Core: itp.Core, Itp: itp.Itp}
+		return nil, -1, &UnsatCoreWithInterpolant{Core: itp.Core, Itp: itp.Itp}
 	}
-	return nil, nil, fmt.Errorf("decision procedure incompleteness")
+	return nil, -1, fmt.Errorf("decision procedure incompleteness")
 }
 
 // --- UnderapproximateState ---

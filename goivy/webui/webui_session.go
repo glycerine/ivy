@@ -2294,16 +2294,17 @@ func reverseJoinConcreteClausesArt(state *goivy.State, clauses *goivy.Clauses) (
 	if clauses == nil {
 		clauses = state.Clauses
 	}
-	for _, joined := range state.JoinOf {
-		if joined == nil {
-			continue
-		}
-		combined := goivy.AndClausesTyped(joined.Clauses, clauses)
-		if !combined.IsFalse() {
-			return combined, joined, nil
+	predecessors := make([]*goivy.Clauses, len(state.JoinOf))
+	for i, joined := range state.JoinOf {
+		if joined != nil {
+			predecessors[i] = joined.Clauses
 		}
 	}
-	return nil, nil, fmt.Errorf("reverse join: no compatible predecessor")
+	combined, i, err := goivy.ReverseJoinPredecessor(state.Domain, state.InScope, predecessors, clauses)
+	if err != nil {
+		return nil, nil, err
+	}
+	return combined, state.JoinOf[i], nil
 }
 
 func (s *Session) diagramReversedConceptGoalLocked(w *GraphWidget, outcome *pdrReverseOutcome) (string, string) {

@@ -9,6 +9,26 @@ import (
 
 var interpTestAstCfg = NewAstConfig()
 
+func TestReverseJoinUsesCompatiblePredecessor(t *testing.T) {
+	mod := New()
+	p := NewConst("p", Boolean)
+	q := NewConst("q", Boolean)
+	pre := func(f Expr) *InterpState {
+		return NewStateFromClauses(mod, FormulaToClauses(f, nil))
+	}
+	// Under p, the implication forces q and contradicts the goal.
+	bad := pre(&LogicImplies{T1: p, T2: q})
+	good := pre(p)
+	goal := pre(&LogicAnd{Terms: []Expr{p, &LogicNot{Body: q}}})
+	got, pred, err := ReverseJoinConcreteClauses(goal, []*InterpState{bad, good}, nil)
+	if err != nil || pred != good || got == nil {
+		t.Fatalf("selected compatible predecessor = %v, clauses %v, error %v", pred == good, got, err)
+	}
+	if got, pred, err := ReverseJoinConcreteClauses(goal, []*InterpState{bad}, nil); err == nil || got != nil || pred != nil {
+		t.Fatalf("all predecessors incompatible: got %v, %v, %v", got, pred, err)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // StateValue tests
 // ---------------------------------------------------------------------------

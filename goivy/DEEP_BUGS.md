@@ -229,3 +229,9 @@ Integer conversion now follows Ivy’s base-prefix rules for both machine-sized 
 **Fixed.** A failed assertion about an eight-bit variable showed `x = #xff` in the Go trace. Python showed `x = 255`. Go copied the SMT display spelling into the Ivy model. Translating the extracted value back produced an unconstrained symbol, so the solver could no longer establish that it equaled 255. Negative integers suffered the same problem with spellings such as `(- 7)`.
 
 Model extraction now reads exact numeral values from the solver. `TestHerbrandNumericValuesRoundTrip` constrains an integer, an eight-bit word, and a 128-bit word, then proves that the extracted values equal the originals. It also checks the reported model universes. The WebAssembly checker displayed `x = 255` for the failed assertion.
+
+## Reversing a join selected an impossible predecessor
+
+**Fixed.** Given a goal `p & ~q`, the interpreter picked a predecessor satisfying `p -> q` even when a compatible predecessor followed it. The browser’s PDR step likewise selected a branch requiring `p` for the goal `~p`. Both paths looked only for a syntactically false clause and returned contradictory conjunctions as reachable branches.
+
+Both entry points now check the joint constraints with the solver, preserve predecessor order, and attempt interpolation when every branch is excluded. `TestReverseJoinUsesCompatiblePredecessor` covers one compatible predecessor and none. `TestReverseJoinSelectsReachablePDRBranch` checks the browser’s selected graph node.

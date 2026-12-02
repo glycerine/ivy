@@ -9,6 +9,19 @@ import (
 	"testing"
 )
 
+func TestReverseJoinSelectsReachablePDRBranch(t *testing.T) {
+	mod := goivy.New()
+	p := goivy.NewConst("p", goivy.Boolean)
+	negP := goivy.FormulaToClauses(&goivy.LogicNot{Body: p}, nil)
+	bad := &goivy.State{Domain: mod, Clauses: goivy.FormulaToClauses(p, nil)}
+	good := &goivy.State{Domain: mod, Clauses: negP}
+	join := &goivy.State{Domain: mod, JoinOf: []*goivy.State{bad, good}, Clauses: negP}
+	cls, pred, err := reverseJoinConcreteClausesArt(join, nil)
+	if err != nil || pred != good || cls == nil {
+		t.Fatalf("selected reachable predecessor = %v, clauses %v, error %v", pred == good, cls, err)
+	}
+}
+
 // loadTestSession creates a session loaded with ivySample (from backend_conform_test.go).
 func loadTestSession(t *testing.T) *Session {
 	t.Helper()
