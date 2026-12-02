@@ -5,6 +5,31 @@ import (
 	"testing"
 )
 
+func TestParserRejectsUnterminatedNativeField(t *testing.T) {
+	for _, version := range []Version{{1, 6}, {1, 7}, {1, 8}} {
+		for _, form := range []struct{ before, after string }{
+			{"type t\n", ""},
+			{"type t\naction step = { ", " }"},
+			{"type t\ninterpret t -> ", ""},
+			{"type t\ndefinition value(A:t) = ", ""},
+		} {
+			for _, closed := range []bool{true, false} {
+				block := "<<<\n`first` text\n`second"
+				if closed {
+					block += "`"
+				}
+				_, err := Parse(form.before+block+" >>>"+form.after, version, WithFilename("field.ivy"))
+				if closed && err != nil {
+					t.Fatalf("Ivy %v, %s: %v", version, form.before, err)
+				}
+				if !closed && (err == nil || !strings.Contains(err.Error(), "field.ivy: line 2: error: unterminated back-quote")) {
+					t.Errorf("Ivy %v, %s: got %v", version, form.before, err)
+				}
+			}
+		}
+	}
+}
+
 func TestNativeTemplateFieldLocations(t *testing.T) {
 	const body = "relation p\n<<< impl\n`p`\n\n\"`absent`\"\n>>>\n"
 	for _, version := range []Version{{1, 6}, {1, 7}, {1, 8}} {

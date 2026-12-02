@@ -325,3 +325,9 @@ The version-specific grammars now pass the token location to the shared parser, 
 **Fixed.** Given `relation indexed(X:t)`, Go accepted the unquoted native argument `indexed` without an argument in both native definitions and actions. Python reported a unary relation applied to zero arguments. In an ordinary property, Go let the same bare reference reach an unrelated higher-order sort error.
 
 Zero-argument application now uses the logic symbol’s ordinary call operation, which enforces its arity. `TestCheckerRejectsMissingFunctionArguments` checks both native forms, an ordinary property, and the correctly applied relation.
+
+## Unterminated native field references passed parsing
+
+**Fixed.** An unmatched backtick inside a closed native block caused Go to consume the remainder as a field name. Native declarations, actions, and types could then pass checking. Python reported an unterminated back-quote at the opening line of the block.
+
+The shared parser now records that syntax error before compilation. `TestParserRejectsUnterminatedNativeField` checks paired and unpaired delimiters in native declarations, actions, types, and expressions under Ivy 1.6, 1.7, and 1.8.

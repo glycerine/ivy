@@ -294,6 +294,9 @@ func parseNativequote(cfg *AstConfig, raw string, loc Location) (string, []Node)
 		s = s[3 : len(s)-3]
 	}
 	fields := strings.Split(s, "`")
+	if len(fields)%2 == 0 {
+		cfg.IuCfg.reportParseError(&IvyError{Loc: loc, HasLoc: true, Msg: "unterminated back-quote"})
+	}
 	var bqs []Node
 	for i := 1; i < len(fields); i += 2 {
 		loc.Line += strings.Count(fields[i-1], "\n")
