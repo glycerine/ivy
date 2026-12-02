@@ -91,6 +91,30 @@ func TestUPDRChecksAllActionsAfterGraphExploration(t *testing.T) {
 	}
 }
 
+func TestUPDRCanCheckAnotherPropertyAfterCounterexample(t *testing.T) {
+	src := "#lang ivy1.7\nvar p:bool\nvar q:bool\nafter init { assume p & q }\nexport action clear = { p := false }\ninvariant p\ninvariant q\n"
+	mod, err := goivy.IvyFromString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag := goivy.NewAnalysisGraph(mod)
+	initial := ag.AddInitialState(mod.InitCond, nil)
+	tc := goivy.NewTacticsContext(ag, mod)
+	tactic := &goivy.UPDR{TC: tc, MaxFrames: 4, MaxGoalSteps: 16}
+	badP := &goivy.LogicNot{Body: mod.LabeledConjs[0].Formula.(goivy.Expr)}
+	badQ := &goivy.LogicNot{Body: mod.LabeledConjs[1].Formula.(goivy.Expr)}
+	if proved, err := tactic.Apply(goivy.GoalAtArgNode(badP, initial)); proved || err == nil || !strings.Contains(err.Error(), "counterexample") {
+		t.Fatalf("expected a counterexample for p, got proved=%t, error=%v", proved, err)
+	}
+	previous := tc.TopGoal()
+	if proved, err := tactic.Apply(goivy.GoalAtArgNode(badQ, initial)); !proved || err != nil {
+		t.Fatalf("expected a proof for q, got proved=%t, error=%v", proved, err)
+	}
+	if tc.TopGoal() != previous {
+		t.Fatal("the second proof consumed an obligation from the first")
+	}
+}
+
 func TestUPDRTracksExportBackToInitialFrame(t *testing.T) {
 	src := "#lang ivy1.7\nvar p:bool\nafter init { p := true }\nexport action step = { p := false }\ninvariant p\n"
 	mod, err := goivy.IvyFromString(src)

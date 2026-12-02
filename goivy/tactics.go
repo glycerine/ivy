@@ -587,6 +587,7 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 		}
 	}
 	goalSteps := 0
+	previousGoals := t.TC.Goals.Len()
 
 	for iter := 0; iter < maxIter; iter++ {
 		// Python: check if we found an inductive invariant
@@ -611,7 +612,7 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 		RecalculateFactsFn(t.TC, lastFrame, predConjs)
 
 		// Python: while not ic.interrupted:
-		for t.TC.Goals.Len() > 0 {
+		for t.TC.Goals.Len() > previousGoals {
 			goalSteps++
 			if goalSteps > maxGoalSteps {
 				return false, fmt.Errorf("UPDR: reached goal step limit (%d) without proving or reversing the active goal", maxGoalSteps)

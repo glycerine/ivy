@@ -367,3 +367,9 @@ Both UPDR entry points now check the initial frame, background theory, and bad-s
 **Fixed.** A model started with `p` true and exported `idle` and `clear`. After a user explored `idle`, UPDR returned a proof of `invariant p` because the explored successor was covered by the initial state. That edge represented only `idle`. The other export set `p := false`.
 
 UPDR now tracks the frames it builds from the full public action choice and uses those frames for coverage and propagation. `TestUPDRChecksAllActionsAfterGraphExploration` verifies that the original edge remains in the graph and that UPDR finds the counterexample through `clear`.
+
+## A counterexample contaminated a later UPDR proof
+
+**Fixed.** After finding a counterexample to `p`, running UPDR on the same tactics context reported a counterexample to `q`. The initializer established both properties and the only action cleared `p`. The second proof processed a pending goal from the first run.
+
+UPDR now processes only the goals it pushes during its own run. `TestUPDRCanCheckAnotherPropertyAfterCounterexample` checks both results and verifies that the earlier counterexample goal remains available for inspection.
