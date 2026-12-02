@@ -236,9 +236,11 @@ func (s *InterpState) String() string {
 // Conjs returns the conjectures stored on the domain module.
 // In Python, conjectures are global via the module.
 func (s *InterpState) Conjs() []*Clauses {
-	raw, _ := s.Domain.Attributes.Get2("__interp_conjs")
-	conjs, _ := raw.([]*Clauses)
-	return conjs
+	if raw, ok := s.Domain.Attributes.Get2("__interp_conjs"); ok {
+		conjs, _ := raw.([]*Clauses)
+		return conjs
+	}
+	return s.Domain.Conjs()
 }
 
 // SetConjs sets the conjectures on the domain module.

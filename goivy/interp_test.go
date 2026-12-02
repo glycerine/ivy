@@ -216,6 +216,26 @@ func TestStateUnders(t *testing.T) {
 	}
 }
 
+func TestInterpreterChecksDeclaredModuleConjectures(t *testing.T) {
+	mod, err := IvyFromString("#lang ivy1.7\nrelation p\ninvariant p\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := NewConst("p", Boolean)
+	failing := NewStateFromClauses(mod, FormulaToClauses(&LogicNot{Body: p}, nil))
+	passing := NewStateFromClauses(mod, FormulaToClauses(p, nil))
+	if CheckConjectures(mod.Cfg, "invariant", "", nil, failing) == nil {
+		t.Error("interpreter accepted ~p despite the module invariant p")
+	}
+	if err := CheckConjectures(mod.Cfg, "invariant", "", nil, passing); err != nil {
+		t.Fatal(err)
+	}
+	failing.SetConjs(nil)
+	if got := passing.Conjs(); len(got) != 0 {
+		t.Errorf("clearing the interpreter conjectures left %d active", len(got))
+	}
+}
+
 func TestStateAction(t *testing.T) {
 	s := NewInterpState(nil, nil, nil, "")
 	if s.Action != nil {

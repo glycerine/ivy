@@ -475,3 +475,9 @@ Interpreter histories now use the state value directly. The history constructor 
 **Fixed.** A graph started in `p`, took a step that changed nothing, and had an abstract final state of `true`. BMC reported `~p` reachable with bound -1. It checked only the final state, then copied the entire path into the counterexample.
 
 History construction now follows predecessors until the bound reaches zero, matching Python and the graph's path-copying code. `TestGraphBMCNegativeBoundFollowsPredecessors` checks the negative and unbounded cases against the intentionally different zero-step result.
+
+## Interpreter conjecture checking skipped invariants declared in Ivy
+
+**Fixed.** With a compiled module declaring `invariant p`, the interpreter's `CheckConjectures` accepted a state satisfying `~p`. It looked exclusively for conjectures installed by an interactive command. Python reads the module's declared conjectures when constructing the obligations for a state.
+
+Interpreter states now read the module declarations unless an interactive caller has explicitly set the conjectures. `TestInterpreterChecksDeclaredModuleConjectures` checks a failing and a passing state, followed by an explicit clear shared across those states.
