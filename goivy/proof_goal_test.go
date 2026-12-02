@@ -430,6 +430,30 @@ func TestTrivialGoal_Positive(t *testing.T) {
 	}
 }
 
+func TestProofGoalDoesNotDischargeTemporalConclusionsByShape(t *testing.T) {
+	p, q := NewConst("p", Boolean), NewConst("q", Boolean)
+	left, right := "left", "right"
+	for _, pair := range []struct {
+		name                string
+		premise, conclusion Expr
+	}{
+		{"globally", &LogicGlobally{Environ: &left, Body: p}, &LogicGlobally{Environ: &right, Body: p}},
+		{"eventually", &LogicEventually{Environ: &left, Body: p}, &LogicEventually{Environ: &right, Body: p}},
+		{"when", &LogicWhenOperator{Name: "first", WSort: Boolean, T1: p, T2: q}, &LogicWhenOperator{Name: "next", WSort: Boolean, T1: p, T2: q}},
+	} {
+		t.Run(pair.name, func(t *testing.T) {
+			prem := mkLF(proofTestAstCfg.NewAtom("prem"), pair.premise)
+			goal := mkLF(proofTestAstCfg.NewAtom("g"), proofTestAstCfg.NewSchemaBody(prem, pair.conclusion))
+			if TrivialGoal(goal) {
+				t.Error("distinct temporal premise discharged the goal")
+			}
+			if err := CheckConcsMatch(prem, goal); err == nil {
+				t.Error("distinct temporal conclusions matched")
+			}
+		})
+	}
+}
+
 // --- Fuzz ---
 
 func FuzzGoalIsDefn(f *testing.F) {

@@ -2,6 +2,7 @@ package goivy
 
 import (
 	"fmt"
+	"reflect"
 )
 
 // CaptureError is raised when a substitution would create variable capture.
@@ -584,9 +585,6 @@ func equalModAlphaRec(t, u Expr, m1, m2 *pushableMap, n int) bool {
 	}
 
 	// Binders: ForAll, Exists, Lambda, NamedBinder
-	type binder interface {
-		Expr
-	}
 	switch tb := t.(type) {
 	case *ForAll:
 		ub, ok := u.(*ForAll)
@@ -683,12 +681,18 @@ func equalModAlphaRec(t, u Expr, m1, m2 *pushableMap, n int) bool {
 		return tc.Equal(uc)
 	}
 
-	// Generic: same type, same number of children, children match
-	tChildren := t.Children()
-	uChildren := u.Children()
-	if fmt.Sprintf("%T", t) != fmt.Sprintf("%T", u) {
+	// Only these node types are determined by their ordered operands.
+	// For example, temporal operators also carry an environment or a name.
+	switch t.(type) {
+	case *Eq, *LogicIte, *LogicNot, *LogicAnd, *LogicOr, *LogicImplies, *LogicIff, *LogicDefinition, *LogicDefinitionSchema:
+	default:
 		return false
 	}
+	if reflect.TypeOf(t) != reflect.TypeOf(u) {
+		return false
+	}
+	tChildren := t.Children()
+	uChildren := u.Children()
 	if len(tChildren) != len(uChildren) {
 		return false
 	}
