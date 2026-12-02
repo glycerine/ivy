@@ -1654,6 +1654,39 @@ print(json.dumps(str(tr)))
 	}
 }
 
+func TestTraceReducesWideNumericalComparisons(t *testing.T) {
+	sig, err := NewFunctionSort(TopS, TopS, Boolean)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		op, a, b string
+		result   bool
+	}{
+		{"<", "18446744073709551616", "18446744073709551617", true},
+		{"=", "18446744073709551616", "18446744073709551617", false},
+		{"=", "0001", "1", true},
+		{"<", "0", "00", false},
+		{"t.succ", "9223372036854775807", "9223372036854775808", true},
+		{"t.succ", "999999999999999999999999", "1000000000000000000000000", true},
+		{"t.succ", "18446744073709551615", "0", false},
+	} {
+		lhs := MustApply(NewConst(tc.op, sig), NewConst(tc.a, TopS), NewConst(tc.b, TopS))
+		if got := ReduceNumerically(lhs); !got.Equal(BooleanConstant(tc.result)) {
+			t.Errorf("%s reduces to %v, want %v", lhs, got, tc.result)
+		}
+		if tc.op == "<" && tc.result {
+			// A counterexample relation contradicting the numerical order
+			// must stay visible in the detailed trace.
+			tb := NewTraceBase(nil, New())
+			tb.AddTraceState([]Expr{&Eq{T1: lhs, T2: False}})
+			if got := tb.String(); !strings.Contains(got, tc.a) {
+				t.Errorf("missing counterexample equation in trace %q", got)
+			}
+		}
+	}
+}
+
 func TestTraceRenamingOverlappingNonceNamesMatchesPython(t *testing.T) {
 	cmd := pythonIvyCommandForTest(t, "-O", "-c", `
 import json

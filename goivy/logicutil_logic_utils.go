@@ -5,6 +5,7 @@ package goivy
 
 import (
 	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
 
@@ -1609,33 +1610,28 @@ func ReduceNumerically(ast Expr) Expr {
 		newChildren[i] = ReduceNumerically(c)
 	}
 
-	if app, ok := ast.(*Apply); ok {
-		allNumeral := len(app.Terms) > 0
-		for i := range app.Terms {
-			nc := newChildren[i] // ast.Children() = Terms only (Func excluded)
-			c, ok := nc.(*Const)
-			if !ok || !isAllDigits(c.Name) {
-				allNumeral = false
-				break
-			}
-		}
-		if allNumeral {
-			vals := make([]int, len(app.Terms))
-			for i := range app.Terms {
-				nc := newChildren[i]
-				c := nc.(*Const)
-				vals[i], _ = strconv.Atoi(c.Name)
-			}
-			if fn, ok := app.Func.(*Const); ok {
-				if fn.Name == "<" && len(vals) == 2 {
-					return BooleanConstant(vals[0] < vals[1])
+	if app, ok := ast.(*Apply); ok && len(newChildren) == 2 {
+		fn, named := app.Func.(*Const)
+		x, leftConst := newChildren[0].(*Const)
+		y, rightConst := newChildren[1].(*Const)
+		if named && leftConst && rightConst && isAllDigits(x.Name) && isAllDigits(y.Name) {
+			left, right := strings.TrimLeft(x.Name, "0"), strings.TrimLeft(y.Name, "0")
+			switch {
+			case fn.Name == "<":
+				return BooleanConstant(len(left) < len(right) || len(left) == len(right) && left < right)
+			case fn.Name == "=":
+				return BooleanConstant(left == right)
+			case strings.HasSuffix(fn.Name, ".succ"):
+				a, errA := strconv.ParseUint(x.Name, 10, 64)
+				b, errB := strconv.ParseUint(y.Name, 10, 64)
+				if errA == nil && errB == nil {
+					return BooleanConstant(b != 0 && a == b-1)
 				}
-				if fn.Name == "=" && len(vals) == 2 {
-					return BooleanConstant(vals[0] == vals[1])
-				}
-				if strings.HasSuffix(fn.Name, ".succ") && len(vals) == 2 {
-					return BooleanConstant(vals[0]+1 == vals[1])
-				}
+				var wideA, wideB big.Int
+				wideA.SetString(x.Name, 10)
+				wideB.SetString(y.Name, 10)
+				wideA.Add(&wideA, big.NewInt(1))
+				return BooleanConstant(wideA.Cmp(&wideB) == 0)
 			}
 		}
 	}

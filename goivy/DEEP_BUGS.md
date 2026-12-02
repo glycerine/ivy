@@ -259,3 +259,9 @@ The translator now restores temporary bindings in reverse order on every exit. `
 **Fixed.** `SortCard` returned two values for `intbv[1][13][2]`, an interpretation used by the QUIC examples. Its solver representation is two bits wide and has four values. The cardinality calculation used the first parameter as the width. It also reported zero values for a 128-bit sort after a machine-integer overflow.
 
 Cardinality now uses the same width conversion as the solver and reports `-1` when the exact count exceeds the API’s integer range. `TestSortCardUsesTheSolverBitWidth` covers the QUIC interpretation, tagged and underscore-separated widths, and unrepresentable counts.
+
+## Trace formatting hid counterexample facts involving large numbers
+
+**Fixed.** The trace formatter treated `18446744073709551616 < 18446744073709551617` as false and suppressed a model equation that disagreed with the numerical ordering. It also considered the two distinct integers equal. Both conversions had overflowed to the largest machine integer.
+
+Trace reduction compares normalized decimal digits directly for ordering and equality. Successor tests use arbitrary precision when required. `TestTraceReducesWideNumericalComparisons` checks the three operations and verifies that the disagreeing model equation stays visible.
