@@ -68,6 +68,29 @@ func TestUPDRDetectsViolationBeforeFirstExport(t *testing.T) {
 	}
 }
 
+func TestUPDRChecksAllActionsAfterGraphExploration(t *testing.T) {
+	src := "#lang ivy1.7\nvar p:bool\nafter init { assume p }\nexport action idle = {}\nexport action clear = { p := false }\ninvariant p\n"
+	mod, err := goivy.IvyFromString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag := goivy.NewAnalysisGraph(mod)
+	initial := ag.AddInitialState(mod.InitCond, nil)
+	idle, err := ag.ExecuteAction(false, "ext:idle", initial, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := &goivy.LogicNot{Body: mod.LabeledConjs[0].Formula.(goivy.Expr)}
+	tactic := &goivy.UPDR{TC: goivy.NewTacticsContext(ag, mod), MaxFrames: 4, MaxGoalSteps: 16}
+	proved, err := tactic.Apply(&goivy.ProofGoal{Formula: bad, Node: initial})
+	if proved || err == nil || !strings.Contains(err.Error(), "counterexample reaches initial state") {
+		t.Fatalf("after exploring idle, expected counterexample via clear, got proved=%t, error=%v", proved, err)
+	}
+	if len(ag.States) < 3 || ag.States[1] != idle || ag.States[2].Pred != initial {
+		t.Fatal("expected a new proof frame starting at the initial state alongside the explored edge")
+	}
+}
+
 func TestUPDRTracksExportBackToInitialFrame(t *testing.T) {
 	src := "#lang ivy1.7\nvar p:bool\nafter init { p := true }\nexport action step = { p := false }\ninvariant p\n"
 	mod, err := goivy.IvyFromString(src)

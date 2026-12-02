@@ -361,3 +361,9 @@ Model facts now use Ivy's Boolean truth literals when reconstructing constants a
 **Fixed.** With `p := false` during initialization and an export that always repaired `p`, UPDR returned a proof of `invariant p` after constructing three frames. It first queried the bad states after an export. Python's checker failed the initialization obligation and passed the action-preservation obligation.
 
 Both UPDR entry points now check the initial frame, background theory, and bad-state condition together before extending the graph. They distinguish an initial counterexample from a solver error. `TestUPDRDetectsViolationBeforeFirstExport` and `TestInteractiveUpdrReportsUnsafeInitialState` verify that the failure is reported at depth zero.
+
+## Exploring one action could make UPDR prove an unsafe system
+
+**Fixed.** A model started with `p` true and exported `idle` and `clear`. After a user explored `idle`, UPDR returned a proof of `invariant p` because the explored successor was covered by the initial state. That edge represented only `idle`. The other export set `p := false`.
+
+UPDR now tracks the frames it builds from the full public action choice and uses those frames for coverage and propagation. `TestUPDRChecksAllActionsAfterGraphExploration` verifies that the original edge remains in the graph and that UPDR finds the counterexample through `clear`.

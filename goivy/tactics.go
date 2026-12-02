@@ -544,8 +544,7 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 		return false, fmt.Errorf("UPDR: no analysis graph")
 	}
 
-	frames := t.TC.AG.States
-	if len(frames) == 0 {
+	if len(t.TC.AG.States) == 0 {
 		return false, fmt.Errorf("UPDR: no initial state")
 	}
 
@@ -554,7 +553,7 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 	if badStates == nil {
 		return false, fmt.Errorf("UPDR: no goal formula")
 	}
-	initFrame := frames[0]
+	initFrame := t.TC.AG.States[0]
 	if err := t.TC.CheckUPDRInitialState(initFrame, FormulaToClauses(badStates, nil)); err != nil {
 		return false, err
 	}
@@ -571,7 +570,10 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 		t.TC.AG.Actions.Set(actionKey, action)
 	}
 
-	lastFrame := frames[len(frames)-1]
+	// A user may already have explored individual action edges in this graph.
+	// Coverage is a proof only for frames built with this run's full action.
+	frames := []*State{initFrame}
+	lastFrame := initFrame
 
 	maxIter := 100
 	if t.MaxFrames > 0 {
@@ -599,7 +601,7 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 		if lastFrame == nil {
 			break
 		}
-		frames = t.TC.AG.States
+		frames = append(frames, lastFrame)
 
 		// Python: push_goal(goal_at_arg_node(bad_states, last_frame))
 		t.TC.PushGoal(GoalAtArgNode(badStates, lastFrame))
@@ -667,7 +669,6 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 		// for i in range(1, len(frames)):
 		//     facts_to_check = set(arg_get_conjuncts(frames[i-1])) - set(arg_get_conjuncts(frames[i]))
 		//     recalculate_facts(frames[i], list(facts_to_check))
-		frames = t.TC.AG.States
 		for i := 1; i < len(frames); i++ {
 			prev := ArgGetConjuncts(frames[i-1])
 			cur := ArgGetConjuncts(frames[i])
