@@ -143,3 +143,9 @@ Concrete checking now builds the initialized analysis-graph state once and check
 **Fixed.** Requesting an undefined isolate, or naming a missing component in an isolate’s `with` clause, returned a compiled module. The compiler discarded the isolate error and promoted the module’s properties to axioms. A property of `false` therefore became a background assumption. Python stops at the isolate error.
 
 Source compilation now returns the original error before promoting properties or updating the theory. `TestSourceStringPropagatesIsolateErrors` checks both invalid inputs and the axiom list. The existing isolate-preservation fixture now declares its object, and the completeness and error-ordering tests explicitly load the module before isolate creation.
+
+## Refining an isolate’s types changed its siblings’ signatures
+
+**Fixed.** Refining `source` to `target` in a copied module also changed the sort of `x` and the overload of `<` in the original module and another copy. Signature copies share symbol entries, and type refinement modified those entries in place. Python builds replacement entries in the signature being refined.
+
+Refinement now replaces changed entries and their overload lists in the current signature. `TestCanonizeTypesKeepsOtherIsolateSignatures` checks the ordinary symbol and overloaded relation in all three modules.

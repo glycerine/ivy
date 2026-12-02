@@ -145,6 +145,38 @@ func TestCanonizeTypesNoOp(t *testing.T) {
 	}
 }
 
+func TestCanonizeTypesKeepsOtherIsolateSignatures(t *testing.T) {
+	mod := New()
+	original := &UninterpretedSort{Name: "source"}
+	refined := &UninterpretedSort{Name: "target"}
+	mod.Sig.AddSort(original)
+	mod.Sig.AddSort(refined)
+	relation, _ := NewFunctionSort(original, original, Boolean)
+	if _, err := mod.Sig.AddSymbol("x", original); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mod.Sig.AddSymbol("<", relation); err != nil {
+		t.Fatal(err)
+	}
+	sibling := mod.Copy()
+	isolate := mod.Copy()
+	isolate.CanonizeTypes([]SortRefinement{{Old: original, New: refined}})
+	for _, tc := range []struct {
+		name string
+		mod  *Module
+		want Sort
+	}{{"refined", isolate, refined}, {"original", mod, original}, {"sibling", sibling, original}} {
+		if got := tc.mod.Sig.Symbols.Get("x").Sort; !SortEqual(got, tc.want) {
+			t.Errorf("%s: x has sort %s, want %s", tc.name, got, tc.want)
+		}
+		wantRelation, _ := NewFunctionSort(tc.want, tc.want, Boolean)
+		overloads := tc.mod.Sig.AllSymbolsNamed("<")
+		if len(overloads) != 1 || !SortEqual(overloads[0].CSort, wantRelation) {
+			t.Errorf("%s: got overloads %v, want < on %s", tc.name, overloads, tc.want)
+		}
+	}
+}
+
 func TestCanonizeTypesApplied(t *testing.T) {
 	m := New()
 	old := &UninterpretedSort{Name: "abstract_t"}

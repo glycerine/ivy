@@ -74,15 +74,22 @@ func ResortSig(sig *Sig, subs map[NodeKey]*SortRefinement) {
 	}
 	sig.Sorts = newSorts
 
-	// Resort symbol entries
+	// Signature copies share symbol entries. Publish each refinement in this
+	// signature so that other isolates continue to see their own sorts.
 	for name, entry := range sig.Symbols.All() {
-		entry.Sort = resortSymbolSort(entry.Sort, ss)
-		if entry.Union != nil {
-			for i, s := range entry.Union.Sorts {
-				entry.Union.Sorts[i] = resortSymbolSort(s, ss)
-			}
+		refined := resortSymbolSort(entry.Sort, ss)
+		if refined == entry.Sort && entry.Union == nil {
+			continue
 		}
-		_ = name
+		replacement := &SymbolEntry{Name: entry.Name, Sort: refined}
+		if entry.Union != nil {
+			sorts := make([]Sort, len(entry.Union.Sorts))
+			for i, s := range entry.Union.Sorts {
+				sorts[i] = resortSymbolSort(s, ss)
+			}
+			replacement.Union = &UnionSort{Sorts: sorts}
+		}
+		sig.Symbols.Set(name, replacement)
 	}
 }
 
