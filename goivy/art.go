@@ -1315,7 +1315,7 @@ func (ag *AnalysisGraph) GetHistory(state *State, bound *int) *History {
 			clauses = TrueClauses(nil)
 		}
 		u := PureStateClauses(clauses)
-		return NewHistory(ag.Domain.Cfg.IuCfg, u)
+		return newHistory(ag.Domain, ag.Domain.Cfg.IuCfg, u)
 	}
 
 	// Recursive case: get history from predecessor.

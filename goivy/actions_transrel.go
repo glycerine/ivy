@@ -2112,10 +2112,15 @@ func (m LogicRenaming) ToConstMap() map[NodeKey]*Const {
 
 // NewHistory creates a history from a pure-state update.
 func NewHistory(cfg *IvyUtilsConfig, state *Update) *History {
+	return newHistory(nil, cfg, state)
+}
+
+func newHistory(mod *Module, cfg *IvyUtilsConfig, state *Update) *History {
 	if !IsPureState(state) {
 		panic("NewHistory requires a pure state (ModifiedAll == true)")
 	}
 	return &History{
+		Mod:     mod,
 		Cfg:     cfg,
 		Post:    state.TR,
 		Maps:    nil,

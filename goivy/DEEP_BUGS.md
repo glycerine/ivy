@@ -307,3 +307,9 @@ The shared compiler now checks the owner, attribute name, and requested complete
 **Fixed.** A native definition or action could reference an undeclared Ivy symbol inside a quoted template field and still compile successfully. Definitions kept the uncompiled field. Actions substituted a new constant named `native_arg`. Python rejected the reference during compilation.
 
 Both forms now use the same field-resolution rule and propagate compilation errors. `TestCompilerRejectsUnresolvedNativeTemplateReferences` covers the two source forms, a valid reference to a declared unary relation, and an unquoted native name.
+
+## Graph histories lost native type interpretations
+
+**Fixed.** The graph’s bounded checker and the interpreter’s history solver each produced a model for `0 = 1` on a one-bit vector. Both created histories without the owning module, so the solver saw an abstract type on which the two named constants could coincide.
+
+Graph construction, interpreter histories, and action decomposition now retain the module when creating a history. `TestHistoryUsesModuleSortInterpretations` checks that both entry points reject one-bit `0 = 1` and find a model for the wraparound equality `0 = 2`.

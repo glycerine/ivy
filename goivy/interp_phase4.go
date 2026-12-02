@@ -253,7 +253,7 @@ func DecomposeAction(checkPrecond bool, cfg *IvyUtilsConfig, state2, state1 *Int
 		}
 
 		// Build a history from pre-state
-		h := NewHistory(cfg, comp.Pre)
+		h := newHistory(state1.Domain, cfg, comp.Pre)
 
 		// Forward-step through each update
 		for _, upd := range upds {

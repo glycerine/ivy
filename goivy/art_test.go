@@ -1351,6 +1351,32 @@ func TestArtGetHistoryWithPredecessor(t *testing.T) {
 	}
 }
 
+func TestHistoryUsesModuleSortInterpretations(t *testing.T) {
+	sort := &UninterpretedSort{Name: "bit"}
+	sig := NewSig()
+	sig.Sorts.Set("bit", sort)
+	sig.Interp.Set("bit", "bv[1]")
+	mod := NewWithSig(sig)
+	zero := NewConst("0", sort)
+	ag := NewAnalysisGraph(mod)
+	state := testState(mod)
+	ag.Add(state, nil)
+	for _, tc := range []struct {
+		numeral  string
+		possible bool
+	}{{"1", false}, {"2", true}} {
+		equation := &Eq{T1: zero, T2: NewConst(tc.numeral, sort)}
+		if found := ag.BMC(state, equation, nil, nil) != nil; found != tc.possible {
+			t.Errorf("graph model for one-bit 0 = %s: %v", tc.numeral, found)
+		}
+		pre := NewStateFromClauses(mod, FormulaToClauses(equation, nil))
+		history := NewHistoryFromState(mod.Cfg.IuCfg, pre)
+		if found := HistorySatisfy(history, pre) != nil; found != tc.possible {
+			t.Errorf("interpreter model for one-bit 0 = %s: %v", tc.numeral, found)
+		}
+	}
+}
+
 func TestArtBoundedSafetyChecksLastActionOnPath(t *testing.T) {
 	for _, guarded := range []bool{false, true} {
 		ag := testGraph()
