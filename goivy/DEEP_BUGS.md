@@ -113,3 +113,9 @@ Matching now compares application heads and equality operand sorts before bindin
 **Fixed.** Two instances both displayed as `c = c`, with `c` belonging to a different uninterpreted sort in each. GoIvy kept only the first because it keyed instances by their pretty-printed string. Python Ivy retained both and suppressed a third occurrence of the first typed formula.
 
 Instantiation now uses the structural formula key. `TestAutoInstDeduplicatesByTypedFormula` verifies that both sorts survive and that a true duplicate retains its first position.
+
+## Parsed axiom triggers disappeared before instantiation
+
+**Fixed.** Python Ivy proves `r(b)` from the explicit axiom `r(X)` with `trigger ax with r(X)`. GoIvy reported a failed property. The tactic kept only terms that were already compiled logic expressions and silently dropped the parser’s application nodes. Malformed triggers reached the solver as well.
+
+The tactic now compiles and sort-checks every term using the goal’s local vocabulary. `TestAutoInstCompilesParsedTriggers` checks a successful proof, an unmatched trigger, an unknown symbol and a wrong-arity application. The native checker agrees with Python on all four outcomes and locates both invalid terms on the proof line.

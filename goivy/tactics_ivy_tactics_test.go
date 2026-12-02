@@ -12,6 +12,36 @@ import (
 
 var tacticsTestAstCfg = NewAstConfig()
 
+func TestAutoInstCompilesParsedTriggers(t *testing.T) {
+	const prefix = `#lang ivy1.8
+type item
+relation r(X:item)
+relation s(X:item)
+individual b:item
+explicit axiom [ax] r(X)
+property [goal] r(b)
+proof { tactic auto_inst with { trigger ax with `
+	for _, tc := range []struct{ term, wantError string }{
+		{"r(X)", ""},
+		{"s(X)", "failed checks: 1"},
+		{"r(b,b)", "too many arguments to r"},
+		{"unknown(X)", "unknown symbol: unknown"},
+	} {
+		t.Run(tc.term, func(t *testing.T) {
+			err := StartSourceWithConfig("trigger.ivy", prefix+tc.term+" } }\n", NewConfig())
+			if tc.wantError == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+				t.Fatalf("got %v, want %q", err, tc.wantError)
+			} else if tc.term != "s(X)" && !strings.Contains(err.Error(), "line 8") {
+				t.Errorf("missing trigger source location in %v", err)
+			}
+		})
+	}
+}
+
 func TestAutoInstRequiresMatchingTriggerSymbolsAndSorts(t *testing.T) {
 	s := &UninterpretedSort{Name: "item"}
 	other := &UninterpretedSort{Name: "other"}

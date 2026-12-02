@@ -1234,17 +1234,25 @@ func (c *Compiler) compileTrigger(n *Trigger) (Expr, error) {
 	if err != nil {
 		return nil, err
 	}
-	terms := make([]Expr, len(args)-1)
-	for i, a := range args[1:] {
+	terms, err := c.compileTriggerTerms(n)
+	if err != nil {
+		return nil, err
+	}
+	// Package as And(pattern, terms...) for expression callers.
+	all := append([]Expr{pattern}, terms...)
+	return &LogicAnd{Terms: all}, nil
+}
+
+func (c *Compiler) compileTriggerTerms(n *Trigger) ([]Expr, error) {
+	terms := make([]Expr, len(n.Terms))
+	for i, a := range n.Terms {
 		t, err := c.SortifyWithInference(a)
 		if err != nil {
 			return nil, err
 		}
 		terms[i] = t
 	}
-	// Package as And(pattern, terms...) for now
-	all := append([]Expr{pattern}, terms...)
-	return &LogicAnd{Terms: all}, nil
+	return terms, nil
 }
 
 // --- Quantifier compilation ---

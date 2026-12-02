@@ -36,6 +36,10 @@ func AutoInstTactic(pc ProofCheckerInterface, goals []*LabeledFormula, pf Node) 
 			if !isTrig {
 				return nil, fmt.Errorf("auto_inst: tactic does not take this type of argument: %T", decl)
 			}
+			trigExprs, err := compileGoalTriggerTerms(trig, goal, pc.GetModule())
+			if err != nil {
+				return nil, err
+			}
 			axname := ""
 			if a, ok := trig.Pattern.(*Atom); ok {
 				axname = a.Relname()
@@ -43,12 +47,6 @@ func AutoInstTactic(pc ProofCheckerInterface, goals []*LabeledFormula, pf Node) 
 			ax, found := axiomMap[axname]
 			if !found {
 				return nil, fmt.Errorf("auto_inst: property %s not found", axname)
-			}
-			var trigExprs []Expr
-			for _, t := range trig.Terms {
-				if e, ok := t.(Expr); ok {
-					trigExprs = append(trigExprs, e)
-				}
 			}
 			triggers = append(triggers, TriggerAxiom{
 				Triggers: trigExprs,
@@ -120,6 +118,22 @@ func AutoInstTactic(pc ProofCheckerInterface, goals []*LabeledFormula, pf Node) 
 
 	newGoal := CloneGoal(cfg, goal, prems, conc)
 	return append([]*LabeledFormula{newGoal}, goals[1:]...), nil
+}
+
+// Trigger terms use the goal's local declarations. The trigger label names
+// an axiom and is resolved separately from the logical vocabulary.
+func compileGoalTriggerTerms(trig *Trigger, goal *LabeledFormula, mod *Module) ([]Expr, error) {
+	vocab := GoalVocab(goal)
+	sig := getSigFrom(mod)
+	symbols := NewWithSymbols(sig, vocab.Symbols)
+	symbols.Enter()
+	defer symbols.Exit()
+	sorts := NewWithSorts(sig, vocab.Sorts)
+	sorts.Enter()
+	defer sorts.Exit()
+
+	terms, err := NewCompiler(sig, mod).compileTriggerTerms(trig)
+	return terms, astContextError(trig, err)
 }
 
 // RegisterAutoInstTactics registers the auto_inst tactic on the proof config.
