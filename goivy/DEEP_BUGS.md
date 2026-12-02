@@ -131,3 +131,9 @@ The dispatcher now calls the existing conditional, property and labeled-proof co
 **Fixed.** With `relation d`, `definition d = true` and `invariant d`, GoIvy reported a counterexample at depth zero. A predicate defined as `d(X) = X = X` produced the same failure. Python Ivy returned `BOUNDED` and `OK` for both. The trace checker skipped the background theory whenever its formula list was empty, even when its separate definition list constrained the queried symbol.
 
 The counterexample query now includes theories containing definitions and retains the fast path for empty theories. `TestBMCIncludesDefinitionsInBackgroundTheory` checks both valid invariants and verifies that defining `d` as false still produces a counterexample.
+
+## The browser’s concrete initial-state check used an exported action instead
+
+**Fixed.** An initializer set `p` to false, an exported action set it to true, and concrete checking reported that the invariant `p` held. Reversing the assignments produced a spurious failure. The browser assumed the conjectures in a pre-state and executed an environment step, bypassing the initializer.
+
+Concrete checking now builds the initialized analysis-graph state once and checks each conjecture there. `TestConcreteRunCheckUsesInitializedState` covers both verdicts and verifies the label and formula reported for the failing invariant.

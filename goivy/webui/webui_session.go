@@ -5469,29 +5469,18 @@ func (s *Session) runCheckWithContext(ctx context.Context, mode string, options 
 		return &WebUICheckResult{Z3Contacted: true, Result: "fail", Message: "Counterexample found"}
 
 	case "concrete":
-		// Concrete checking: checks conjectures hold in the initial state.
-		// Matches Python check_conjs_in_state + check_safety_in_state.
-		// Uses MakeCheckArt to build pre/post states, then checks each
-		// conjecture via CheckFinalCond against the post-state.
+		// Check each conjecture after running the module's initializers.
 		conjs := s.CompiledModule.LabeledConjs
 		if len(conjs) == 0 {
 			return &WebUICheckResult{Result: "pass", Message: "No conjectures to check (concrete)"}
 		}
-		var conjClauses []*goivy.Clauses
+		ag := goivy.NewAnalysisGraph(s.CompiledModule)
+		initial := ag.AddInitialState(nil, nil)
 		for _, lc := range conjs {
-			if lc.Formula != nil {
-				conjClauses = append(conjClauses, goivy.FormulaToClauses(lc.Formula.(goivy.Expr), nil))
-			}
-		}
-		ag, postState, _, err := goivy.MakeCheckArt(s.CompiledModule, "", conjClauses)
-		if err != nil {
-			return &WebUICheckResult{Z3Contacted: true, Result: "error", Message: fmt.Sprintf("concrete: %v", err)}
-		}
-		for i, lc := range conjs {
-			if lc.Formula == nil || i >= len(conjClauses) {
+			if lc.Formula == nil {
 				continue
 			}
-			conj := conjClauses[i]
+			conj := goivy.FormulaToClauses(lc.Formula.(goivy.Expr), nil)
 			displayFormula := goivy.PrettyFmla(goivy.DropUniversals(conj.ToFormula()))
 			label := ""
 			if lc.Label != nil {
@@ -5514,7 +5503,7 @@ func (s *Session) runCheckWithContext(ctx context.Context, mode string, options 
 						z3err = fmt.Errorf("Z3 error: %v", r)
 					}
 				}()
-				cexTrace = goivy.CheckFinalCond(ag, postState, finalCond, nil, true)
+				cexTrace, z3err = goivy.CheckFinalCondWithError(ag, initial, finalCond, nil, true)
 			}()
 			if z3err != nil {
 				return &WebUICheckResult{Z3Contacted: true, Result: "error", Message: z3err.Error()}

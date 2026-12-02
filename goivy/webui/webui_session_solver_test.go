@@ -69,6 +69,29 @@ func TestRunCheckReportsUntranslatableInvariant(t *testing.T) {
 	}
 }
 
+func TestConcreteRunCheckUsesInitializedState(t *testing.T) {
+	for _, tc := range []struct{ initial, next, verdict string }{
+		{"false", "true", "fail"},
+		{"true", "false", "pass"},
+	} {
+		t.Run(tc.initial, func(t *testing.T) {
+			s := NewSession(goivy.NewConfig(), "concrete-init")
+			source := "#lang ivy1.7\nvar p : bool\nafter init { p := " + tc.initial + " }\n" +
+				"export action step = { p := " + tc.next + " }\ninvariant [holds] p\n"
+			if err := s.LoadFileContent("initial.ivy", []byte(source)); err != nil {
+				t.Fatal(err)
+			}
+			result := s.RunCheck("concrete")
+			if result.Result != tc.verdict || !result.Z3Contacted {
+				t.Fatalf("initial p = %s, step sets p to %s: got %q (%s), want %q", tc.initial, tc.next, result.Result, result.Message, tc.verdict)
+			}
+			if tc.verdict == "fail" && (result.FailedLabel != "holds" || result.FailedConjecture != "p") {
+				t.Errorf("counterexample identified %q %q, want holds and p", result.FailedLabel, result.FailedConjecture)
+			}
+		})
+	}
+}
+
 func TestBoundedRunCheckChecksAssertionsWithoutInvariants(t *testing.T) {
 	for _, tc := range []struct{ assertion, verdict string }{{"false", "fail"}, {"true", "pass"}} {
 		s := NewSession(goivy.NewConfig(), "assertion-only")
