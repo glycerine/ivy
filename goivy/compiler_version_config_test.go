@@ -2,6 +2,30 @@ package goivy
 
 import "testing"
 
+func TestCompilerParsesExpressionsInModuleLanguageVersion(t *testing.T) {
+	for _, test := range []struct{ version, declarations, term, sort string }{
+		{"1.6", "type item\nindividual require:item\nrelation used(X:item)\nproperty [goal] used(require)", "require", "item"},
+		{"1.7", "type item\nindividual trigger:item\nrelation used(X:item)\nproperty [goal] used(trigger)", "trigger", "item"},
+		{"1.8", "type word\ninterpret word -> bv[4]\ntype pair\ninterpret pair -> bv[2]\nindividual x:word\nproperty [goal] (1:pair) = (x)<<2:1>>", "((x<<2:1>>) : pair)", "pair"},
+	} {
+		t.Run(test.version, func(t *testing.T) {
+			mod, err := IvyFromString("#lang ivy" + test.version + "\n" + test.declarations + "\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			compiler := NewCompiler(mod.Sig, mod)
+			term, err := compiler.ToTerm(test.term)
+			if err != nil || !SortEqual(term.NodeSort(), mod.Sig.Sorts.Get(test.sort)) {
+				t.Errorf("term %q: %v, error=%v", test.term, term, err)
+			}
+			formula, err := compiler.ToFormula(test.term + " = " + test.term)
+			if err != nil || !IsBoolean(formula) {
+				t.Errorf("formula with %q: %v, error=%v", test.term, formula, err)
+			}
+		})
+	}
+}
+
 func TestReadModuleFromStringPropagatesLanguageVersion(t *testing.T) {
 	cfg := NewConfig()
 

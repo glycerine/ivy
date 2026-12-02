@@ -6,7 +6,7 @@ package goivy
 // ToFormula parses a string, compiles the AST, and applies sort inference.
 // Python equivalent: to_formula(s) = formula_parser.parse(s).compile_with_sort_inference()
 func (c *Compiler) ToFormula(s string) (Expr, error) {
-	return c.ToFormulaV(s, DefaultVersion)
+	return c.ToFormulaV(s, configLanguageVersionOrDefault(c.Module.Cfg))
 }
 
 // ToFormulaV parses a string at the given version, compiles and infers sorts.
@@ -21,7 +21,7 @@ func (c *Compiler) ToFormulaV(s string, version Version) (Expr, error) {
 // ToTerm parses a term string, compiles it, and applies sort inference.
 // Python equivalent: to_term(s) = term_parser.parse(s)
 func (c *Compiler) ToTerm(s string) (Expr, error) {
-	return c.ToTermV(s, DefaultVersion)
+	return c.ToTermV(s, configLanguageVersionOrDefault(c.Module.Cfg))
 }
 
 // ToTermV parses a term string at the given version, compiles and infers sorts.

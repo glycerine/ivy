@@ -451,3 +451,9 @@ The filter now returns the translation error. `TestModelExtractionReportsTransla
 **Fixed.** Given `assert checkpoint -> p(X)` and a state with `p(a)` and `~p(b)`, bounded checking declared the state safe. It negated the open formula before closing its variables and searched for a state satisfying `forall X. ~p(X)`. Local checking and Python's solver both identified the violation at `b`.
 
 Bounded safety now closes the assertion before negating it. `TestBoundedSafetyFindsOneViolatingAssignment` checks the mixed state and a control in which both nodes satisfy the assertion.
+
+## Expressions compiled after loading a module used the wrong Ivy version
+
+**Fixed.** An Ivy 1.6 module could declare an individual named `require`, but the same compiler rejected it in a subsequent term or formula. An Ivy 1.8 module similarly lost its bit-extraction syntax. Both convenience methods unconditionally parsed the new text as Ivy 1.7.
+
+The compiler now reads the version from its module configuration when compiling expression text. `TestCompilerParsesExpressionsInModuleLanguageVersion` exercises terms and formulas for Ivy 1.6, 1.7 and 1.8 in the same process.
