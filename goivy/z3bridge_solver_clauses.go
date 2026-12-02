@@ -24,7 +24,7 @@ func (s *Solver) ClausesImplyList(clauses1 *Clauses, clauses2List []*Clauses) ([
 
 	results := make([]bool, len(clauses2List))
 	for i, clauses2 := range clauses2List {
-		dual := NegateClauses(clauses2)
+		dual := DualClauses(clauses2, nil, nil)
 		z2, err := s.ClausesToZ3(dual)
 		if err != nil {
 			return nil, err

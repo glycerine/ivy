@@ -1156,7 +1156,7 @@ func (s *Solver) CheckSequenceWithReporter(seq []AssumeAssert, reporter Reporter
 			if reporter != nil {
 				reporter.Start(true, aa.Doc) // Python ignores return
 			}
-			dual := NegateClauses(aa.Clauses)
+			dual := DualClauses(aa.Clauses, nil, nil)
 			z2, err := s.ClausesToZ3(dual)
 			if err != nil {
 				return nil, err

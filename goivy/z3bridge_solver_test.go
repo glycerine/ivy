@@ -1320,6 +1320,33 @@ func TestZ3BridgeClausesImplyFormula(t *testing.T) {
 	}
 }
 
+func TestSolverChecksAssertionsWithDefinitions(t *testing.T) {
+	p, d := NewConst("p", Boolean), NewConst("d", Boolean)
+	defs := []*IvyDefinition{NewIvyDefinition(d, p)}
+	premise := NewClauses([]Expr{p}, defs, nil)
+	yes := NewClauses([]Expr{d}, defs, nil)
+	no := NewClauses([]Expr{&LogicNot{Body: d}}, defs, nil)
+
+	t.Run("batch implication", func(t *testing.T) {
+		solver := NewSolver(nil, nil)
+		defer solver.Close()
+		got, err := solver.ClausesImplyList(premise, []*Clauses{yes, no})
+		if err != nil || len(got) != 2 || !got[0] || got[1] {
+			t.Fatalf("implications=%v, error=%v, want [true false]", got, err)
+		}
+	})
+	t.Run("assume assert sequence", func(t *testing.T) {
+		solver := NewSolver(nil, nil)
+		defer solver.Close()
+		got, err := solver.CheckSequence([]AssumeAssert{
+			{Clauses: premise}, {IsAssert: true, Clauses: yes}, {IsAssert: true, Clauses: no},
+		})
+		if err != nil || len(got) != 3 || !got[0] || !got[1] || got[2] {
+			t.Fatalf("sequence=%v, error=%v, want [true true false]", got, err)
+		}
+	})
+}
+
 // --- Test: ClausesImplyList ---
 
 func TestZ3BridgeClausesImplyList(t *testing.T) {

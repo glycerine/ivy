@@ -481,3 +481,9 @@ History construction now follows predecessors until the bound reaches zero, matc
 **Fixed.** With a compiled module declaring `invariant p`, the interpreter's `CheckConjectures` accepted a state satisfying `~p`. It looked exclusively for conjectures installed by an interactive command. Python reads the module's declared conjectures when constructing the obligations for a state.
 
 Interpreter states now read the module declarations unless an interactive caller has explicitly set the conjectures. `TestInterpreterChecksDeclaredModuleConjectures` checks a failing and a passing state, followed by an explicit clear shared across those states.
+
+## Batch solver checks panicked on assertions containing definitions
+
+**Fixed.** Given `d = p` as a clause definition and `p` as a premise, both the batch implication checker and the assume/assert sequence checker panicked before checking `d`. They used a negation helper that rejects all definitions. Python accepts the definition, proves `d`, and rejects `~d`.
+
+Both operations now use the same dual-clause construction as Python. `TestSolverChecksAssertionsWithDefinitions` checks the positive and negative obligations through both solver entry points.
