@@ -37,6 +37,33 @@ func TestTacticChoiceIncludesCompiledExport(t *testing.T) {
 	}
 }
 
+func TestTacticChoiceWithoutExplicitExports(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		src           string
+		wantSuccessor bool
+	}{
+		{"private action", "#lang ivy1.7\nvar p:bool\naction hidden = { p := false }\n", false},
+		{"implicit public action", "#lang ivy1.6\nrelation p\naction step = { p := false }\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mod, err := goivy.IvyFromString(tc.src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ag := goivy.NewAnalysisGraph(mod)
+			action := goivy.GetBigAction(ag)
+			post := goivy.NewTacticsContext(ag, mod).ForwardImage(goivy.TrueClauses(nil), action)
+			solver := goivy.NewSolver(mod, nil)
+			defer solver.Close()
+			sat, err := solver.ClausesSat(post)
+			if err != nil || sat != tc.wantSuccessor {
+				t.Errorf("successor reachable=%t, error=%v, want %t", sat, err, tc.wantSuccessor)
+			}
+		})
+	}
+}
+
 func TestUPDRProvesPreservedBoolean(t *testing.T) {
 	src := "#lang ivy1.7\nvar p:bool\nafter init { p := true }\nexport action step = { p := true }\ninvariant p\n"
 	mod, err := goivy.IvyFromString(src)

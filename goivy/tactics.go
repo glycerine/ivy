@@ -396,16 +396,10 @@ func GetBigActionWithError(ag *AnalysisGraph) (ActionsAction, error) {
 		}
 		branches = append(branches, act)
 	}
-	var result ActionsAction
-	if len(branches) == 0 {
-		result = NewSequence()
-	} else {
-		choice := NewChoiceActionOn(ag.Domain.Cfg.ActCfg, branches...)
-		choice.Label = strings.Join(names, " + ")
-		result = choice
-	}
-	ag.RegisterActionNames(result, names)
-	return result, nil
+	choice := NewChoiceActionOn(ag.Domain.Cfg.ActCfg, branches...)
+	choice.Label = strings.Join(names, " + ")
+	ag.RegisterActionNames(choice, names)
+	return choice, nil
 }
 
 // -----------------------------------------------------------------------

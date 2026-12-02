@@ -373,3 +373,9 @@ UPDR now tracks the frames it builds from the full public action choice and uses
 **Fixed.** After finding a counterexample to `p`, running UPDR on the same tactics context reported a counterexample to `q`. The initializer established both properties and the only action cleared `p`. The second proof processed a pending goal from the first run.
 
 UPDR now processes only the goals it pushes during its own run. `TestUPDRCanCheckAnotherPropertyAfterCounterexample` checks both results and verifies that the earlier counterexample goal remains available for inspection.
+
+## A system with no public actions acquired an executable step
+
+**Fixed.** The UPDR action for an Ivy 1.7 module containing only a private action let the environment take an identity step. Go substituted an empty sequence when the public action choice was empty. In Python, the empty choice has no successor.
+
+The tactic now builds the choice for every branch count. `TestTacticChoiceWithoutExplicitExports` checks that the private-only module has no successor and that an Ivy 1.6 action made public by compatibility rules can still execute.
