@@ -336,14 +336,10 @@ func GoalsEqModAlpha(x, y *LabeledFormula) bool {
 	if !slices.EqualFunc(GoalPrems(x), GoalPrems(y), schemaPremisesEqual) {
 		return false
 	}
-	// Unwrap *ast.TemporalModels if present so equality compares the inner
-	// formulas. Mirrors Python's duck-typed access via goal_conc.
-	xConc := GoalConcUnwrap(x)
-	yConc := GoalConcUnwrap(y)
-	if xConc == nil || yConc == nil {
-		return xConc == yConc
-	}
-	return EqualModAlpha(xConc, yConc)
+	// A judgment about a temporal model cannot be discharged by comparing
+	// just its inner formula. Alpha comparison applies to logic expressions.
+	xConc, yConc := GoalConcExpr(x), GoalConcExpr(y)
+	return xConc != nil && yConc != nil && EqualModAlpha(xConc, yConc)
 }
 
 func schemaPremisesEqual(x, y Node) bool {

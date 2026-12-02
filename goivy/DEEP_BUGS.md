@@ -35,3 +35,9 @@ Pruning now collects symbols from every retained premise, including compiled for
 **Fixed.** A required premise declaring `a : item` matched an available premise declaring `b : item` when their conclusions agreed. `GoalSubgoals` consequently returned zero obligations. Python Ivy’s `goals_eq_mod_alpha` compares declaration kinds, declared symbols and uninterpreted sorts before comparing conclusions.
 
 Schema matching now checks each declaration, including distinctions between fresh and ordinary constants. `TestGoalSubgoalsComparesSchemaDeclarations` verifies five formerly skipped obligations and two equivalent declarations that still discharge their obligations.
+
+## Supplying a premise dropped its temporal model
+
+**Fixed.** A proof of `M |= p` could supply a premise requiring `N |= p`, even if only `M` assumed `p`. GoIvy stripped the model from each conclusion before comparing them. It also accepted a plain formula in either position. Python Ivy compares the original conclusions and rejects all three matches.
+
+Goal equivalence now requires two logic expressions before applying alpha comparison. `TestDropSuppliedPremsKeepsTemporalModelContext` checks all three former false matches through premise removal and confirms equal ordinary formulas still match.

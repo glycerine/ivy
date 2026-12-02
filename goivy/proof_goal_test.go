@@ -454,6 +454,36 @@ func TestProofGoalDoesNotDischargeTemporalConclusionsByShape(t *testing.T) {
 	}
 }
 
+func TestDropSuppliedPremsKeepsTemporalModelContext(t *testing.T) {
+	cfg := NewAstConfig()
+	p := NewConst("p", Boolean)
+	hypothesis := cfg.NewLabeledFormula(cfg.NewAtom("h"), p)
+	withHypothesis := cfg.NewTemporalModels(&NormalProgram{Asms: []*LabeledFormula{hypothesis}}, p)
+	withoutHypothesis := cfg.NewTemporalModels(&NormalProgram{}, p)
+	for _, tc := range []struct {
+		name                string
+		required, available Node
+		keep                bool
+	}{
+		{"different models", withoutHypothesis, withHypothesis, true},
+		{"model versus formula", withoutHypothesis, p, true},
+		{"formula versus model", p, withHypothesis, true},
+		{"ordinary formulas", p, p, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			required := cfg.NewLabeledFormula(cfg.NewAtom("required"), tc.required)
+			available := cfg.NewLabeledFormula(cfg.NewAtom("available"), tc.available)
+			schema := cfg.NewLabeledFormula(nil, cfg.NewSchemaBody(required, True))
+			goal := cfg.NewLabeledFormula(nil, cfg.NewSchemaBody(available, True))
+			match := cfg.NewDefinition(required.Label, available.Label)
+			got := DropSuppliedPrems(cfg, schema, goal, []Node{match})
+			if kept := len(GoalPrems(got)) == 1; kept != tc.keep {
+				t.Errorf("required premise retained = %v, want %v", kept, tc.keep)
+			}
+		})
+	}
+}
+
 func TestRemoveUnusedDefinitionsKeepsPremiseDependencies(t *testing.T) {
 	cfg := NewAstConfig()
 	base, derived := NewConst("base", Boolean), NewConst("derived", Boolean)
