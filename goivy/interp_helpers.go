@@ -317,9 +317,9 @@ func DiagramWithError(state *InterpState, clauses *Clauses, implied *Clauses, ex
 // History (BMC) helpers
 // ---------------------------------------------------------------------------
 
-// NewHistory creates a History from a state's value.
+// NewHistoryFromState creates a history from the initial state's value.
 func NewHistoryFromState(cfg *IvyUtilsConfig, state *InterpState) *History {
-	return newHistory(state.Domain, cfg, PureState(state.ToFormula()))
+	return newHistory(state.Domain, cfg, stateValueToUpdate(state.Value()))
 }
 
 // HistoryForwardStep advances a history by one step through the

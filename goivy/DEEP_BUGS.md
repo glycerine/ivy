@@ -463,3 +463,9 @@ The compiler now reads the version from its module configuration when compiling 
 **Fixed.** In a module where `seen(a)` holds and `seen(b)` is false, the graph BMC command rejected both queries before checking reachability. It parsed the text and tried to treat the syntax tree as a solver expression.
 
 Both browser entry points now compile the condition against the graph's module and require a Boolean result. `TestArgBMCCompilesTypedErrorConditions` checks both reachability answers and verifies that unknown predicates and non-Boolean terms produce errors.
+
+## Starting an interpreter history discarded parts of its initial state
+
+**Fixed.** Starting a history with a defined predicate flattened its definition into an ordinary formula and lost the trace annotation. The same conversion silently accepted a transition or a possible action failure as an initial state. Python's history constructor retains the original clauses and checks both parts of its pure-state requirement.
+
+Interpreter histories now use the state value directly. The history constructor checks for a failure condition and the state conversion only allocates defaults for omitted clauses. `TestInterpreterHistoryKeepsInitialClauses` and `TestInterpreterHistoryRequiresPureInitialState` exercise the preserved data and both invalid inputs.

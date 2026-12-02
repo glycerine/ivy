@@ -2122,6 +2122,9 @@ func newHistory(mod *Module, cfg *IvyUtilsConfig, state *Update) *History {
 	if !IsPureState(state) {
 		panic("NewHistory requires a pure state (ModifiedAll == true)")
 	}
+	if state.Pre != nil && !state.Pre.IsFalse() {
+		panic("NewHistory requires an initial state with no failure condition")
+	}
 	return &History{
 		Mod:     mod,
 		Cfg:     cfg,

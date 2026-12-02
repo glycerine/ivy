@@ -313,13 +313,13 @@ func isNodeFalse(n Expr) bool {
 // stateValueToUpdate converts a StateValue to a transrel.Update.
 // This maps the state representation to the transrel format.
 func stateValueToUpdate(sv *StateValue) *Update {
-	trClauses := TrueClauses(nil)
-	if sv.Clauses != nil {
-		trClauses = sv.Clauses
+	trClauses := sv.Clauses
+	if trClauses == nil {
+		trClauses = TrueClauses(nil)
 	}
-	preClauses := FalseClauses(nil)
-	if sv.Precond != nil {
-		preClauses = sv.Precond
+	preClauses := sv.Precond
+	if preClauses == nil {
+		preClauses = FalseClauses(nil)
 	}
 	// Convert string names to Const
 	var modified []*Const

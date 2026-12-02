@@ -1016,6 +1016,37 @@ func TestNewHistoryFromState(t *testing.T) {
 	}
 }
 
+func TestInterpreterHistoryKeepsInitialClauses(t *testing.T) {
+	mod := New()
+	p := NewConst("p", Boolean)
+	definition := NewIvyDefinition(NewConst("d", Boolean), p)
+	clauses := NewClauses([]Expr{p}, []*IvyDefinition{definition}, EmptyAnnotation{})
+	state := NewStateFromClauses(mod, clauses)
+	h := NewHistoryFromState(mod.Cfg.IuCfg, state)
+	if h.Post != clauses {
+		t.Fatalf("history rebuilt initial clauses: definitions=%d, annotation=%T", len(h.Post.Defs), h.Post.Annot)
+	}
+}
+
+func TestInterpreterHistoryRequiresPureInitialState(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		moded []string
+		pre   *Clauses
+	}{{"transition", []string{"p"}, FalseClauses(nil)}, {"possible failure", nil, TrueClauses(nil)}} {
+		t.Run(tc.name, func(t *testing.T) {
+			mod := New()
+			state := NewStateWithValue(mod, NewStateValue(tc.moded, TrueClauses(nil), tc.pre))
+			defer func() {
+				if recover() == nil {
+					t.Error("history accepted a transition as an initial state")
+				}
+			}()
+			NewHistoryFromState(mod.Cfg.IuCfg, state)
+		})
+	}
+}
+
 func TestHistorySatisfy(t *testing.T) {
 	s := NewInterpState(nil, nil, nil, "")
 	h := NewHistoryFromState(nil, s)
