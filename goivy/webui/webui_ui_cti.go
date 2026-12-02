@@ -316,7 +316,10 @@ func (ui *CTIAnalysisGraphUI) checkInductivenessUnlocked() (bool, string) {
 		}
 		clauses.Annot = goivy.EmptyAnnotation{}
 
-		res := goivy.CheckFinalCond(ag, post, clauses, relsToMin, true)
+		res, err := goivy.CheckFinalCondWithError(ag, post, clauses, relsToMin, true)
+		if err != nil {
+			return false, err.Error()
+		}
 		if res != nil {
 			ui.CurrentConjecture = entry.conj
 			ui.AG = res.AnalysisGraph
@@ -353,13 +356,21 @@ func (ui *CTIAnalysisGraphUI) BoundedCheck(bound int, conjecture *goivy.Clauses)
 // Python passes this trace to ui_parent.add(res, ui_class=ivy_ui.AnalysisGraphUI)
 // when the dialog's View button is pressed.
 func (ui *CTIAnalysisGraphUI) BoundedCheckTrace(bound int, conjecture *goivy.Clauses) (bool, string, *goivy.TraceBase) {
+	found, msg, trace, err := ui.boundedCheckTrace(bound, conjecture)
+	if err != nil {
+		return false, err.Error(), nil
+	}
+	return found, msg, trace
+}
+
+func (ui *CTIAnalysisGraphUI) boundedCheckTrace(bound int, conjecture *goivy.Clauses) (bool, string, *goivy.TraceBase, error) {
 	ui.mu2.Lock()
 	defer ui.mu2.Unlock()
 
 	ui.CurrentBound = bound
 
 	if ui.Mod == nil {
-		return false, "no module loaded", nil
+		return false, "", nil, fmt.Errorf("no module loaded")
 	}
 
 	// Python: if conj is None: conj = and_clauses(*self.conjectures)
@@ -371,7 +382,7 @@ func (ui *CTIAnalysisGraphUI) BoundedCheckTrace(bound int, conjecture *goivy.Cla
 		}
 	}
 	if conj == nil {
-		return false, "no conjectures to check", nil
+		return false, "no conjectures to check", nil, nil
 	}
 
 	usedNames := ui.collectUsedNames()
@@ -391,7 +402,7 @@ func (ui *CTIAnalysisGraphUI) BoundedCheckTrace(bound int, conjecture *goivy.Cla
 			var err error
 			post, err = ag.Execute(true, act, post, nil, "initialize")
 			if err != nil {
-				return false, fmt.Sprintf("initialize action failed: %v", err), nil
+				return false, "", nil, fmt.Errorf("initialize action failed: %w", err)
 			}
 		}
 	}
@@ -399,22 +410,25 @@ func (ui *CTIAnalysisGraphUI) BoundedCheckTrace(bound int, conjecture *goivy.Cla
 	stepAction := goivy.BMCEnvAction(ui.Mod)
 
 	for n := 0; n <= bound; n++ {
-		res := goivy.CheckFinalCond(ag, post, clauses, nil, true)
+		res, err := goivy.CheckFinalCondWithError(ag, post, clauses, nil, true)
+		if err != nil {
+			return false, "", nil, err
+		}
 		if res != nil {
 			fmla := conj.ToFormula()
-			return true, fmt.Sprintf("BMC with bound %d found a counter-example to:\n%v", n, fmla), res
+			return true, fmt.Sprintf("BMC with bound %d found a counter-example to:\n%v", n, fmla), res, nil
 		}
 		if n < bound && stepAction != nil {
 			var err error
 			post, err = ag.Execute(true, stepAction, post, nil, "")
 			if err != nil {
-				return false, fmt.Sprintf("step %d failed: %v", n, err), nil
+				return false, "", nil, fmt.Errorf("step %d failed: %w", n, err)
 			}
 		}
 	}
 
 	fmla := conj.ToFormula()
-	return false, fmt.Sprintf("BMC with bound %d did not find a counter-example to:\n%v", bound, fmla), nil
+	return false, fmt.Sprintf("BMC with bound %d did not find a counter-example to:\n%v", bound, fmla), nil, nil
 }
 
 // Diagram computes a diagram abstraction of the current CTI
@@ -954,7 +968,10 @@ func (w *CTIConceptGraphWidget) MinimizeConjecture(bound int) (*goivy.Clauses, e
 		return nil, err
 	}
 	if conj != nil {
-		found, _ := w.ParentCTI.BoundedCheck(bound, conj)
+		found, _, _, err := w.ParentCTI.boundedCheckTrace(bound, conj)
+		if err != nil {
+			return nil, err
+		}
 		if found {
 			return nil, fmt.Errorf("BMC found a counter-example")
 		}
@@ -1069,7 +1086,10 @@ func (w *CTIConceptGraphWidget) checkInductionHelper(conj, targetConj *goivy.Cla
 	clauses := goivy.DualClauses(targetConj, witness, nil)
 	clauses.Annot = goivy.EmptyAnnotation{}
 
-	res := goivy.CheckFinalCond(ag, post, clauses, nil, true)
+	res, err := goivy.CheckFinalCondWithError(ag, post, clauses, nil, true)
+	if err != nil {
+		return false, err.Error()
+	}
 
 	conjStr := fmt.Sprintf("%v", conj.ToFormula())
 	targetStr := fmt.Sprintf("%v", targetConj.ToFormula())

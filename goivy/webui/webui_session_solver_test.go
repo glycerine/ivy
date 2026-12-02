@@ -55,6 +55,20 @@ func TestBoundedRunCheckReportsInitializeError(t *testing.T) {
 	}
 }
 
+func TestRunCheckReportsUntranslatableInvariant(t *testing.T) {
+	s := NewSession(goivy.NewConfig(), "temporal-invariant")
+	const source = "#lang ivy1.7\nvar p : bool\nexport action step = { p := false }\ninvariant globally p\n"
+	if err := s.LoadFileContent("temporal.ivy", []byte(source)); err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"bounded", "concrete"} {
+		result := s.RunCheckWithOptions(mode, CheckOptions{Bound: 1})
+		if result.Result != "error" || !strings.Contains(result.Message, "LogicGlobally") {
+			t.Errorf("%s returned %q for an untranslatable invariant: %s", mode, result.Result, result.Message)
+		}
+	}
+}
+
 // --- Step 0: AG initialization ---
 
 func TestSolverARGInitialized(t *testing.T) {

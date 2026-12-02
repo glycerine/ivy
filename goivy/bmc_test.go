@@ -83,6 +83,14 @@ func TestCheckBMCRejectsFailedInitialize(t *testing.T) {
 	}
 }
 
+func TestBMCRejectsUntranslatableInvariant(t *testing.T) {
+	const source = "#lang ivy1.7\nvar p : bool\ninvariant globally p\nattribute method = bmc[2]\n"
+	err := StartSourceWithConfig("bounded.ivy", source, NewConfig())
+	if err == nil || !strings.Contains(err.Error(), "LogicGlobally") {
+		t.Fatalf("BMC returned %v for an untranslatable invariant", err)
+	}
+}
+
 func TestCheckIsolateNilConfig(t *testing.T) {
 	result := BMCCheckIsolate(nil)
 	if result == nil {

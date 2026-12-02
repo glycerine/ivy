@@ -1040,18 +1040,24 @@ func buildEnvAction(mod *Module, actName string) (ActionsAction, error) {
 //   - Conjoins with background theory (axioms)
 //   - Calls CheckVC to check satisfiability
 //
-// Returns a trace if a counterexample is found, nil otherwise.
+// Returns a counterexample trace and raises solver errors like Python's check_final_cond.
 func CheckFinalCond(ag *AnalysisGraph, post *State,
 	finalCond *Clauses, relsToMin []string, shrink bool) *TraceBase {
+	return checkedTrace(CheckFinalCondWithError(ag, post, finalCond, relsToMin, shrink))
+}
+
+// CheckFinalCondWithError returns solver and model reconstruction errors to the caller.
+func CheckFinalCondWithError(ag *AnalysisGraph, post *State,
+	finalCond *Clauses, relsToMin []string, shrink bool) (*TraceBase, error) {
 	if post == nil {
-		return nil
+		return nil, nil
 	}
 	// Get history from the analysis graph — this reconstructs the full
 	// transition relation from the execution path, not just the state clauses.
 	// Matches Python ivy_trace.py:326: history = ag.get_history(post)
 	history := ag.GetHistory(post, nil)
 	if history == nil || history.Post == nil {
-		return nil
+		return nil, nil
 	}
 	// Use the history's post clauses directly.
 	// Matches Python ivy_trace.py:328: clauses = history.post
@@ -1085,20 +1091,26 @@ func CheckFinalCond(ag *AnalysisGraph, post *State,
 	}
 	action := NewSequence(actionExprs...)
 	relsToMin = traceHistoryRelationsToMinimize(ag.Domain, history, relsToMin)
-	return CheckVC(ag.Domain, clauses, action, finalCond, relsToMin, shrink)
+	return checkVC(ag.Domain, clauses, action, finalCond, relsToMin, shrink)
 }
 
-// CheckVC checks a verification condition.
-// Returns a trace if a counterexample is found, nil otherwise.
-// CheckVC checks a verification condition using Z3.
-// Matches Python ivy_trace.py check_vc:
-//   - Conjoins clauses (state + axioms) with finalCond (negated conjecture)
-//   - Calls z3bridge.GetSmallModel to check satisfiability
-//   - Returns a TraceBase if a counterexample is found, nil otherwise.
+// CheckVC returns a counterexample trace and raises solver errors like Python's check_vc.
 func CheckVC(mod *Module, clauses *Clauses, action ActionsAction,
 	finalCond *Clauses, relsToMin []string, shrink bool) *TraceBase {
+	return checkedTrace(checkVC(mod, clauses, action, finalCond, relsToMin, shrink))
+}
+
+func checkedTrace(trace *TraceBase, err error) *TraceBase {
+	if err != nil {
+		panic(&IvyError{Msg: err.Error()})
+	}
+	return trace
+}
+
+func checkVC(mod *Module, clauses *Clauses, action ActionsAction,
+	finalCond *Clauses, relsToMin []string, shrink bool) (*TraceBase, error) {
 	if clauses == nil || clauses.Annot == nil {
-		return nil
+		return nil, nil
 	}
 
 	// Conjoin the state clauses with the final condition (negated conjecture).
@@ -1122,12 +1134,11 @@ func CheckVC(mod *Module, clauses *Clauses, action ActionsAction,
 	relsToMinimize := traceRelationsToMinimize(mod, checkClauses, relsToMin)
 	model, err := slv.GetSmallModelWithCond(checkClauses, sortsToMin, relsToMinimize, nil, shrink)
 	if err != nil {
-		fmt.Printf("CheckVC: solver error: %v\n", err)
-		return nil
+		return nil, fmt.Errorf("checking verification condition: %w", err)
 	}
 	if model == nil {
 		// UNSAT — no counterexample, property holds
-		return nil
+		return nil, nil
 	}
 
 	// SAT — counterexample found. Reconstruct the displayed ARG by replaying the
@@ -1148,11 +1159,10 @@ func CheckVC(mod *Module, clauses *Clauses, action ActionsAction,
 	}
 	modClauses, hm, err := slv.ClausesModelToClausesWithModelAndHerbrand(mclauses, model, traceModelIgnore(slv), true)
 	if err != nil {
-		fmt.Printf("CheckVC: model conversion error: %v\n", err)
-		return nil
+		return nil, fmt.Errorf("converting counterexample model: %w", err)
 	}
 	if hm == nil {
-		return nil
+		return nil, fmt.Errorf("counterexample model missing after satisfiable verification condition")
 	}
 	var cfg *IvyUtilsConfig
 	if mod != nil && mod.Cfg != nil {
@@ -1164,7 +1174,7 @@ func CheckVC(mod *Module, clauses *Clauses, action ActionsAction,
 		MatchAnnotation(action, clauses.Annot, handler, mod)
 	}
 	handler.End()
-	return handler.TraceBase
+	return handler.TraceBase, nil
 }
 
 // collectUninterpSorts collects all uninterpreted sorts from a formula.

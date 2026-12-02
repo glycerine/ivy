@@ -3746,7 +3746,11 @@ func (s *Session) ExecuteAction(actionName string, args map[string]interface{}) 
 				err = fmt.Errorf("cti_bounded_check: no conjecture selected")
 				break
 			}
-			found, msg, trace := w.ParentCTI.BoundedCheckTrace(bound, conj)
+			found, msg, trace, checkErr := w.ParentCTI.boundedCheckTrace(bound, conj)
+			if checkErr != nil {
+				err = checkErr
+				break
+			}
 			result["bound"] = bound
 			result["found"] = found
 			if found {

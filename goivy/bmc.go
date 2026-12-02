@@ -132,7 +132,10 @@ func BMCCheckIsolate(cfg *BMCConfig) *BMCResult {
 		cfg.log("Checking invariants at depth %d...", n)
 
 		// Check conjectures at this depth.
-		result := CheckFinalCond(ag, post, dualConj, nil, true)
+		result, err := CheckFinalCondWithError(ag, post, dualConj, nil, true)
+		if err != nil {
+			return bmcErrorResult(fmt.Errorf("checking invariants at depth %d: %w", n, err))
+		}
 		if result != nil {
 			msg := fmt.Sprintf("BMC with bound %d found a counter-example", n)
 			cfg.log("%s", msg)
@@ -157,7 +160,10 @@ func BMCCheckIsolate(cfg *BMCConfig) *BMCResult {
 		// fail_action(post.expr.rep).update(...).
 		if post != nil && stepAction != nil {
 			failState := bmcFailStateFromPost(mod, post, stepAction)
-			safetyResult := CheckFinalCond(ag, failState, TrueClauses(nil), nil, true)
+			safetyResult, err := CheckFinalCondWithError(ag, failState, TrueClauses(nil), nil, true)
+			if err != nil {
+				return bmcErrorResult(fmt.Errorf("checking assertions after step %d: %w", n+1, err))
+			}
 			if safetyResult != nil {
 				msg := fmt.Sprintf("BMC with bound %d found an assertion failure", n)
 				cfg.log("%s", msg)

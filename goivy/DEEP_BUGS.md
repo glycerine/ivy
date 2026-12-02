@@ -71,3 +71,9 @@ BMC now returns the execution error to both callers. `TestCheckBMCRejectsFailedI
 **Fixed.** GoIvy printed `OK` for `invariant globally p` even though its first-order solver could not translate that invariant. Python Ivy stopped during translation. The Go solver also ignored translation errors in assumptions. Both incremental and non-incremental modes continued to the next obligation without reporting an error.
 
 The solver now returns the translation error, and the checker reports it to the caller. `TestSolverRejectsUntranslatableFinalConditions` covers assumptions and assertions in both modes. `TestCheckRejectsUntranslatableInvariant` checks the verdict on the full Ivy input.
+
+## Trace-based checking reported success on solver errors
+
+**Fixed.** With `attribute method = bmc[2]`, the checker printed a solver translation error for `invariant globally p` followed by `BOUNDED` and `OK`. Python Ivy stopped at the translation error. Both bounded and concrete checking in the browser also returned `pass`. The trace builder returned the same nil trace for a solver error as for an unsatisfiable counterexample query.
+
+Trace checking now propagates solver and model reconstruction errors. `TestBMCRejectsUntranslatableInvariant` checks the bounded CLI path, and `TestRunCheckReportsUntranslatableInvariant` checks both browser modes. With the same invariant, the rebuilt CLI identifies the error at depth zero and exits with status 1.
