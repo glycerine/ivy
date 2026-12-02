@@ -337,3 +337,9 @@ The shared parser now records that syntax error before compilation. `TestParserR
 **Fixed.** A graph action asserting a comparison with the malformed integer `0xfz` executed successfully with precondition checks enabled. Rechecking the edge also reported it safe. The transition composer discarded the solver’s translation error and continued because it had received no counterexample model.
 
 Checked execution now returns that error before adding a successor. `TestGraphActionPreconditionReportsSolverError` also builds an unchecked edge and verifies that local safety returns the diagnostic when asked to check it.
+
+## UPDR omitted the body of a compiled export
+
+**Fixed.** In Ivy 1.7, an initializer set `p := true` and an exported action set `p := false`. Python's checker found the invariant violation. A one-step search over Go's UPDR action found no violation. The tactic looked up the source name `step` after isolate compilation had installed its public body under `ext:step`.
+
+The proof tactics now take their branches from the compiled isolate's public actions. Before isolate construction they use the explicit export declarations. An unavailable body produces a diagnostic. `TestTacticChoiceIncludesCompiledExport` checks reachability for both assignments and the diagnostic for a missing body.

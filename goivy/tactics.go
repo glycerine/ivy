@@ -363,20 +363,36 @@ func ArgGetConjuncts(node *State) []Expr {
 //	    result.label = ' + '.join(exported_action_names)
 //	    return result
 func GetBigAction(ag *AnalysisGraph) ActionsAction {
+	action, err := GetBigActionWithError(ag)
+	if err != nil {
+		panic(err)
+	}
+	return action
+}
+
+// GetBigActionWithError constructs the choice of environment steps for a proof.
+func GetBigActionWithError(ag *AnalysisGraph) (ActionsAction, error) {
 	var names []string
-	var branches []Expr
-	for _, e := range ag.Exports {
-		name := e.Exported()
-		if actionName, ok := ag.actionNameFromActionLabel(name); ok {
-			names = append(names, actionName)
+	if ag.Domain.IsolateInfo != nil {
+		// Isolate construction determines the external entry points, including
+		// ext: wrappers and implicit exports in older Ivy versions.
+		for name, public := range ag.PublicActions.All() {
+			if public {
+				names = append(names, name)
+			}
 		}
-		act, ok := ag.Actions.Get2(name)
+	} else {
+		for _, e := range ag.Exports {
+			names = append(names, e.Exported())
+		}
+	}
+	branches := make([]Expr, 0, len(names))
+	for _, name := range names {
+		act, ok := ag.actionByName(name)
 		if !ok {
-			continue
+			return nil, NewIvyError(nil, fmt.Sprintf("unknown exported action: %s", name))
 		}
-		if a, ok := act.(ActionsAction); ok {
-			branches = append(branches, a)
-		}
+		branches = append(branches, act)
 	}
 	var result ActionsAction
 	if len(branches) == 0 {
@@ -387,7 +403,7 @@ func GetBigAction(ag *AnalysisGraph) ActionsAction {
 		result = choice
 	}
 	ag.RegisterActionNames(result, names)
-	return result
+	return result, nil
 }
 
 // -----------------------------------------------------------------------
@@ -513,7 +529,10 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 	}
 
 	// Python: action = get_big_action()
-	action := GetBigAction(t.TC.AG)
+	action, err := GetBigActionWithError(t.TC.AG)
+	if err != nil {
+		return false, err
+	}
 
 	// Python: ta._ivy_ag.actions[repr(action)] = action
 	actionKey := fmt.Sprintf("%T@%p", action, action)

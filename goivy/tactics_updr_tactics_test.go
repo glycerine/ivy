@@ -1,9 +1,41 @@
 package goivy_test
 
 import (
-	goivy "github.com/glycerine/ivy/goivy"
+	"strings"
 	"testing"
+
+	goivy "github.com/glycerine/ivy/goivy"
 )
+
+func TestTacticChoiceIncludesCompiledExport(t *testing.T) {
+	for _, value := range []string{"false", "true"} {
+		t.Run(value, func(t *testing.T) {
+			src := "#lang ivy1.7\nvar p:bool\nafter init { p := true }\nexport action step = { p := " + value + " }\ninvariant p\n"
+			mod, err := goivy.IvyFromString(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			bad := &goivy.LogicNot{Body: mod.LabeledConjs[0].Formula.(goivy.Expr)}
+			ag := goivy.NewAnalysisGraph(mod)
+			initial := ag.AddInitialState(mod.InitCond, nil)
+			post, err := ag.Execute(false, goivy.GetBigAction(ag), initial, nil, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			bound := 1
+			if reachable := ag.BMC(post, bad, nil, &bound) != nil; reachable != (value == "false") {
+				t.Errorf("after exported step assigns %s, reachability of ~p = %t", value, reachable)
+			}
+
+			ag.Actions.Delkey("ext:step")
+			tactic := &goivy.UPDR{TC: goivy.NewTacticsContext(ag, mod)}
+			proved, err := tactic.Apply(&goivy.ProofGoal{Formula: bad, Node: initial})
+			if proved || err == nil || !strings.Contains(err.Error(), "unknown exported action: ext:step") {
+				t.Errorf("missing export body: proved=%t, error=%v", proved, err)
+			}
+		})
+	}
+}
 
 // TestUPDR_InductiveWithInitializer compiles a real .ivy spec through
 // the full pipeline (parse → compile → tactics.UPDR) and verifies the

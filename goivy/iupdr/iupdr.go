@@ -368,7 +368,11 @@ func InteractiveUpdr(tc *goivy.TacticsContext) iter.Seq[webui.FrontEndOperation]
 		badStates := goivy.NegateClauses(tc.GetSafetyProperty())
 
 		// Python: action = ta.get_big_action()
-		bigAction := goivy.GetBigAction(tc.AG)
+		bigAction, err := goivy.GetBigActionWithError(tc.AG)
+		if err != nil {
+			yield(&webui.ShowModal{Title: "Error", Children: []webui.Widget{&webui.LatexWidget{Text: err.Error()}}})
+			return
+		}
 
 		// Python: ta._ivy_ag.actions[repr(action)] = action
 		// (registers the choice action so it can be referenced by name)
