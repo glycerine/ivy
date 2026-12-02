@@ -144,6 +144,8 @@ Concrete checking now builds the initialized analysis-graph state once and check
 
 Source compilation now returns the original error before promoting properties or updating the theory. `TestSourceStringPropagatesIsolateErrors` checks both invalid inputs and the axiom list. The existing isolate-preservation fixture now declares its object, and the completeness and error-ordering tests explicitly load the module before isolate creation.
 
+The browser regression `TestWebUILoadOrdLiveUsesPreloadedStandardLibrary` also exercises the real `ord_live.ivy` example. Its standard-library isolate `index.iso` loads successfully. For `cf_live`, both Python and Go report a call with a visible effect on `rfn.abs.lastq` at line 1958.
+
 ## Refining an isolate’s types changed its siblings’ signatures
 
 **Fixed.** Refining `source` to `target` in a copied module also changed the sort of `x` and the overload of `<` in the original module and another copy. Signature copies share symbol entries, and type refinement modified those entries in place. Python builds replacement entries in the signature being refined.

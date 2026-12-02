@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	goivy "github.com/glycerine/ivy/goivy"
@@ -46,7 +47,9 @@ func TestWebUILoadOrdLiveUsesPreloadedStandardLibrary(t *testing.T) {
 		t.Fatalf("session response missing session_id: %s", string(sessionBytes))
 	}
 
-	loadBytes, err := be.Load(sessionID, filepath.Base(specPath), content, "cf_live")
+	// index.iso is supplied by the standard library. The cf_live isolate in
+	// this example fails the same interference check in upstream Ivy.
+	loadBytes, err := be.Load(sessionID, filepath.Base(specPath), content, "index.iso")
 	if err != nil {
 		t.Fatalf("load ord_live.ivy: %v", err)
 	}
@@ -54,7 +57,11 @@ func TestWebUILoadOrdLiveUsesPreloadedStandardLibrary(t *testing.T) {
 	if err := json.Unmarshal(loadBytes, &loadData); err != nil {
 		t.Fatalf("decode load response: %v", err)
 	}
-	if got := loadData["isolate"]; got != "cf_live" {
-		t.Fatalf("active isolate = %v, want cf_live", got)
+	if got := loadData["isolate"]; got != "index.iso" {
+		t.Fatalf("active isolate = %v, want index.iso", got)
+	}
+	if _, err := be.Load(sessionID, filepath.Base(specPath), content, "cf_live"); err == nil ||
+		!strings.Contains(err.Error(), "may have visible effect on rfn.abs.lastq") {
+		t.Fatalf("load cf_live: got %v, want its interference error", err)
 	}
 }
