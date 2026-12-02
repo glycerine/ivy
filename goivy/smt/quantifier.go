@@ -396,6 +396,18 @@ func (ctx *Z3Context) IntValOfSort(val int64, sort Z3Sort) Z3Expr {
 	return e
 }
 
+// NumeralOfSort constructs a numeral from its exact decimal representation.
+func (ctx *Z3Context) NumeralOfSort(decimal string, sort Z3Sort) Z3Expr {
+	value := C.CString(decimal)
+	defer C.free(unsafe.Pointer(value))
+	var expr Z3Expr
+	ctx.do(func() {
+		expr = ctx.newExpr(C.Z3_mk_numeral(ctx.c, value, sort.c))
+	})
+	runtime.KeepAlive(sort)
+	return expr
+}
+
 // --- FuncDecl ---
 
 // FuncDecl wraps a Z3 function declaration.

@@ -403,6 +403,10 @@ export function createSmtZ3Imports({ z3, getGoMemory }) {
     Z3_mk_false(ctx) { return z3._Z3_mk_false(ctx) >>> 0; },
     Z3_mk_const(ctx, sym, sort) { return z3._Z3_mk_const(ctx, sym, sort) >>> 0; },
     Z3_mk_int64(ctx, value, sort) { return z3._Z3_mk_int64(ctx, value, sort) >>> 0; },
+    Z3_mk_numeral_bytes(ctx, handle, len, sort) {
+      const decimal = textDecoder.decode(scratch.takeBytes(handle, len));
+      return withZ3CString(z3, decimal, (ptr) => z3._Z3_mk_numeral(ctx, ptr, sort) >>> 0);
+    },
     Z3_mk_string_bytes: z3StringAstFromScratch,
     Z3_mk_not(ctx, expr) { return z3._Z3_mk_not(ctx, expr) >>> 0; },
     Z3_mk_and(ctx, len, ptr) { return mkNAry('Z3_mk_and', ctx, len, ptr); },

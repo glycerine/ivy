@@ -2,6 +2,9 @@ package goivy
 
 import (
 	"encoding/json"
+	"fmt"
+	"math/big"
+	"math/rand"
 	"strconv"
 	"strings"
 	"testing"
@@ -3355,6 +3358,34 @@ func TestCheckerReportsMalformedNativeNumerals(t *testing.T) {
 		if !tc.valid && (err == nil || !strings.Contains(err.Error(), "cannot parse numeral") || !strings.Contains(err.Error(), tc.literal)) {
 			t.Errorf("literal %s in %q: got %v, want a numeral conversion error", tc.literal, tc.sort, err)
 		}
+	}
+}
+
+func TestCheckWideNativeNumerals(t *testing.T) {
+	const declarations = "#lang ivy1.7\ntype word\ninterpret word -> bv[128]\n" +
+		"type number\ninterpret number -> int\ntype fraction\ninterpret fraction -> real\n"
+	var src strings.Builder
+	src.WriteString(declarations)
+	random := rand.New(rand.NewSource(714))
+	modulus := new(big.Int).Lsh(big.NewInt(1), 128)
+	for i := 0; i < 12; i++ {
+		n := new(big.Int).Rand(random, modulus)
+		n.Add(n, modulus)
+		low := new(big.Int).Mod(n, modulus)
+		// Check the same integer in three bases and the exact residue of
+		// a 129-bit input in a 128-bit word.
+		fmt.Fprintf(&src, "property (0x%s:number) = (0b%s:number) + (1:number)\n",
+			n.Text(16), new(big.Int).Sub(n, big.NewInt(1)).Text(2))
+		fmt.Fprintf(&src, "property (%s:word) = (%s:word)\n", n, low)
+	}
+	src.WriteString("property (18446744073709551617:fraction) / (2:fraction) > (9223372036854775808:fraction)\n")
+	if err := StartSourceWithConfig("wide.ivy", src.String(), NewConfig()); err != nil {
+		t.Fatal(err)
+	}
+	if err := StartSourceWithConfig("wide_false.ivy", declarations+
+		"property (18446744073709551616:number) = (0:number)\n", NewConfig()); err == nil ||
+		!strings.Contains(err.Error(), "failed checks: 1") {
+		t.Fatalf("wide integer equated to zero: got %v, want a failed property", err)
 	}
 }
 

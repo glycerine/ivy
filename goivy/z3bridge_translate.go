@@ -1,7 +1,9 @@
 package goivy
 
 import (
+	"errors"
 	"fmt"
+	"math/big"
 	"sort"
 	"strconv"
 	"strings"
@@ -212,13 +214,10 @@ func (t *Translator) numeralValue(name string, sort Sort) (smt.Z3Expr, error) {
 		return smt.Z3Expr{}, fmt.Errorf("cannot cast numeral %q to sort %s", name, sortName)
 	}
 
-	intVal, err := strconv.ParseInt(cleanName, 0, 64)
+	val, err := nativeIntegerNumeral(t.Ctx, cleanName, z3sort)
 	if err != nil {
-		return smt.Z3Expr{}, fmt.Errorf("cannot parse numeral %q: %w", cleanName, err)
+		return smt.Z3Expr{}, err
 	}
-
-	// Cast the integer into the declared solver sort, including Real.
-	val := t.Ctx.IntValOfSort(intVal, z3sort)
 
 	if t.s != nil && t.s.sig != nil && t.s.HandleRangeSorts {
 		if itp, ok := t.s.sig.Interp.Get2(sortName); ok {
@@ -231,6 +230,19 @@ func (t *Translator) numeralValue(name string, sort Sort) (smt.Z3Expr, error) {
 		}
 	}
 	return val, nil
+}
+
+func nativeIntegerNumeral(ctx *smt.Z3Context, name string, sort smt.Z3Sort) (smt.Z3Expr, error) {
+	value, err := strconv.ParseInt(name, 0, 64)
+	if err == nil {
+		return ctx.IntValOfSort(value, sort), nil
+	}
+	if errors.Is(err, strconv.ErrRange) {
+		if wide, ok := new(big.Int).SetString(name, 0); ok {
+			return ctx.NumeralOfSort(wide.String(), sort), nil
+		}
+	}
+	return smt.Z3Expr{}, fmt.Errorf("cannot parse numeral %q: %w", name, err)
 }
 
 // NewTranslator creates a Translator that owns its own private cache

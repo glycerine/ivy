@@ -422,6 +422,12 @@ func (ctx *Z3Context) IntValOfSort(val int64, sort Z3Sort) Z3Expr {
 	return ctx.newExpr(z3_mk_int64(ctx.c, val, sort.c))
 }
 
+// NumeralOfSort constructs a numeral from its exact decimal representation.
+func (ctx *Z3Context) NumeralOfSort(decimal string, sort Z3Sort) Z3Expr {
+	value := []byte(decimal)
+	return ctx.newExpr(z3_mk_numeral(ctx.c, scratchBytes(value), uint32(len(value)), sort.c))
+}
+
 // --- FuncDecl ---
 
 // FuncDecl wraps a Z3 function declaration.
@@ -1558,6 +1564,9 @@ func z3_mk_const(ctx z3Context, sym z3Symbol, sort z3Sort) z3AST
 
 //go:wasmimport smt_z3 Z3_mk_int64
 func z3_mk_int64(ctx z3Context, val int64, sort z3Sort) z3AST
+
+//go:wasmimport smt_z3 Z3_mk_numeral_bytes
+func z3_mk_numeral(ctx z3Context, value z3Scratch, n uint32, sort z3Sort) z3AST
 
 //go:wasmimport smt_z3 Z3_mk_string_bytes
 func z3_mk_string(ctx z3Context, value z3Scratch, n uint32) z3AST

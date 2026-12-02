@@ -193,3 +193,9 @@ The solver and translator now share numeral conversion and construct the value i
 **Fixed.** The checker reported `OK` for `(0xfz:t) = (0xfz:t)` over integers and for the analogous expression with `0b2` over bit vectors. The numeral parser returned an error and no solver term. Translation ignored the error and created an ordinary constant, so the malformed expression became a provable equality.
 
 Term translation now propagates conversion errors. `TestCheckerReportsMalformedNativeNumerals` checks both errors, a valid hexadecimal integer, and the same spelling in an uninterpreted sort where Python permits it.
+
+## Numeric literals were limited to signed 64-bit values
+
+**Fixed.** Go could not represent the integer `18446744073709551616` or the maximum unsigned 128-bit word. It consequently failed valid claims about integer ordering and bit-vector wraparound. Ivy integers have arbitrary precision, and bit-vector literals are reduced to their declared width.
+
+Literals that fit a signed machine word keep the existing fast path. Larger literals use arbitrary-precision parsing and pass their exact decimal values to the solver. `TestCheckWideNativeNumerals` uses a fixed seed to check 129-bit values across three bases and their 128-bit residues, plus real division and a false integer equality. The native backends and the WebAssembly checker also passed direct large-literal checks.
