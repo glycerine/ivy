@@ -569,6 +569,20 @@ func constantFromZ3Expr(sort Sort, z3val smt.Z3Expr) Expr {
 	return NewConst(s, sort)
 }
 
+// Model rows store named constants. Ivy formulas represent Boolean values
+// with the empty conjunction and disjunction.
+func modelConstantTerm(value *Const) Expr {
+	if _, ok := value.CSort.(*BooleanSort); ok {
+		switch value.Name {
+		case "true":
+			return True
+		case "false":
+			return False
+		}
+	}
+	return value
+}
+
 // --- Model extraction to clauses ---
 
 // ModelUniverseFacts extracts universe membership facts from a model for a sort.
@@ -642,7 +656,7 @@ func ModelFacts(h *HerbrandModel, ignore func(*Const) bool, clauses *Clauses, up
 		if !IsFunctionSort(sym.CSort) {
 			val := h.getModelConstant(sym)
 			if val != nil {
-				fmlas = append(fmlas, &Eq{T1: sym, T2: val})
+				fmlas = append(fmlas, &Eq{T1: sym, T2: modelConstantTerm(val)})
 			}
 		}
 	}
@@ -766,7 +780,7 @@ func getLitFacts(h *HerbrandModel, lit *LogicLiteral) []Expr {
 		// Build substitution
 		subs := make(map[NodeKey]Expr, len(vs))
 		for j, v := range vs {
-			subs[Key(v)] = row[j]
+			subs[Key(v)] = modelConstantTerm(row[j])
 		}
 		// Apply substitution to the literal
 		newAtom, err := Substitute(lit.Atom, subs)

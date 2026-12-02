@@ -7,6 +7,25 @@ import (
 	"github.com/glycerine/ivy/goivy/smt"
 )
 
+func TestModelDiagramEntailsBooleanValues(t *testing.T) {
+	s := NewSolver(nil, nil)
+	defer s.Close()
+	p := BoolConst("p")
+	r := NewConst("r", LogicRelationSort([]Sort{Boolean}))
+	for _, f := range []Expr{p, &LogicNot{Body: p}, &LogicAnd{Terms: []Expr{
+		MustApply(r, True), &LogicNot{Body: MustApply(r, False)},
+	}}} {
+		diagram, err := s.ClausesModelToDiagramFull(FormulaToClauses(f, nil), nil, nil, nil, nil, false, true, true)
+		if err != nil || diagram == nil {
+			t.Fatalf("diagram for %v: %v, %v", f, diagram, err)
+		}
+		implies, err := s.Implies(diagram.ToFormula(), f)
+		if err != nil || !implies {
+			t.Errorf("diagram %v does not imply %v: %v", diagram, f, err)
+		}
+	}
+}
+
 func TestModelExtractionReportsTranslationErrors(t *testing.T) {
 	sig := NewSig()
 	sort := &UninterpretedSort{Name: "t"}

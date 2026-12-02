@@ -349,3 +349,9 @@ The proof tactics now take their branches from the compiled isolate's public act
 **Fixed.** A one-step invariant violation exhausted UPDR's goal budget. Executing an action copied the predecessor when converting the result back from the interpreter. The tactic walked to a detached copy of its initial frame. Reconstructing the full bounded-model-checking witness could also panic while looking for an action named `init` on that copied history.
 
 State conversion now reuses the original predecessor for action steps and initialization. `TestUPDRTracksExportBackToInitialFrame` checks that the tactic reaches the initial frame and that the witness contains initialization followed by the violating export.
+
+## Boolean model diagrams admitted the opposite truth value
+
+**Fixed.** The diagram for `~p` printed as `p = false`, yet the solver could satisfy that diagram with `p` true. Extraction had created a free Boolean symbol named `false`. The same error affected positive facts and Boolean arguments of relations. UPDR consequently reported a counterexample for a program whose initializer and only export both set `p := true`.
+
+Model facts now use Ivy's Boolean truth literals when reconstructing constants and ground relation arguments. `TestModelDiagramEntailsBooleanValues` checks the logical meaning of each diagram. `TestUPDRProvesPreservedBoolean` checks the full proof. Python's diagrams and checker agree on these cases.

@@ -37,6 +37,21 @@ func TestTacticChoiceIncludesCompiledExport(t *testing.T) {
 	}
 }
 
+func TestUPDRProvesPreservedBoolean(t *testing.T) {
+	src := "#lang ivy1.7\nvar p:bool\nafter init { p := true }\nexport action step = { p := true }\ninvariant p\n"
+	mod, err := goivy.IvyFromString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag := goivy.NewAnalysisGraph(mod)
+	initial := ag.AddInitialState(mod.InitCond, nil)
+	bad := &goivy.LogicNot{Body: mod.LabeledConjs[0].Formula.(goivy.Expr)}
+	tactic := &goivy.UPDR{TC: goivy.NewTacticsContext(ag, mod), MaxFrames: 4, MaxGoalSteps: 12}
+	if proved, err := tactic.Apply(&goivy.ProofGoal{Formula: bad, Node: initial}); !proved || err != nil {
+		t.Fatalf("proved=%t, error=%v", proved, err)
+	}
+}
+
 func TestUPDRTracksExportBackToInitialFrame(t *testing.T) {
 	src := "#lang ivy1.7\nvar p:bool\nafter init { p := true }\nexport action step = { p := false }\ninvariant p\n"
 	mod, err := goivy.IvyFromString(src)
