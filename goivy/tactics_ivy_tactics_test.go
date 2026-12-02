@@ -86,6 +86,26 @@ func captureTacticsStdout(t *testing.T, fn func()) string {
 
 // ---------- Sorry ----------
 
+func TestCheckReportsSorryInIsolateProof(t *testing.T) {
+	cfg := NewConfig()
+	for _, tc := range []struct {
+		source, verdict string
+		usedSorry       bool
+	}{
+		{"#lang ivy1.7\nvar p : bool\nafter init { p := false }\ninvariant p\nproof [this] { tactic sorry }\n", "OK, but used 'sorry'", true},
+		{"#lang ivy1.7\nproperty true\n", "OK", false},
+	} {
+		var err error
+		out := captureStdout(t, func() { err = StartSourceWithConfig("proof.ivy", tc.source, cfg) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasSuffix(strings.TrimSpace(out), "\n"+tc.verdict) || cfg.UsedSorry != tc.usedSorry {
+			t.Errorf("UsedSorry = %v, want %v; expected final verdict %q in:\n%s", cfg.UsedSorry, tc.usedSorry, tc.verdict, out)
+		}
+	}
+}
+
 func TestSorry(t *testing.T) {
 	pc := testPC()
 	pc.Mod.Cfg.UsedSorry = false

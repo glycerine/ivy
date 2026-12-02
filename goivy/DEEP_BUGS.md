@@ -41,3 +41,9 @@ Schema matching now checks each declaration, including distinctions between fres
 **Fixed.** A proof of `M |= p` could supply a premise requiring `N |= p`, even if only `M` assumed `p`. GoIvy stripped the model from each conclusion before comparing them. It also accepted a plain formula in either position. Python Ivy compares the original conclusions and rejects all three matches.
 
 Goal equivalence now requires two logic expressions before applying alpha comparison. `TestDropSuppliedPremsKeepsTemporalModelContext` checks all three former false matches through premise removal and confirms equal ordinary formulas still match.
+
+## The checker reported plain OK after an isolate used sorry
+
+**Fixed.** An invariant contradicted by its initializer printed `OK` when the isolate proof used `tactic sorry`. Python Ivy reports `OK, but used 'sorry'`. The tactic set a flag on the isolate’s module copy, while the checker printed the verdict using its outer configuration.
+
+Checker-created module copies now report use of `sorry` to their enclosing checks. `TestCheckReportsSorryInIsolateProof` verifies the verdict and a subsequent clean check using the same configuration. The rebuilt native checker also printed the same qualified verdict as Python Ivy.

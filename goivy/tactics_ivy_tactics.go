@@ -496,8 +496,10 @@ func Tempcase(pc ProofCheckerInterface, decls []*LabeledFormula, proofNode Node)
 // Corresponds to Python: sorry (ivy_tactics.py lines 136-139).
 func Sorry(pc ProofCheckerInterface, decls []*LabeledFormula, proofNode Node) ([]*LabeledFormula, error) {
 	// Python: used_sorry = True; return decls[1:]
-	if pc != nil && pc.GetModule() != nil && pc.GetModule().Cfg != nil {
-		pc.GetModule().Cfg.UsedSorry = true
+	if pc != nil && pc.GetModule() != nil {
+		for cfg := pc.GetModule().Cfg; cfg != nil; cfg = cfg.parentCheck {
+			cfg.UsedSorry = true
+		}
 	}
 	if len(decls) == 0 {
 		return nil, nil

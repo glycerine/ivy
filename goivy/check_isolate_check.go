@@ -820,9 +820,15 @@ func writeSubgoalTrace(cfg *Config, goal *LabeledFormula, failure interface{}) (
 	return false, nil
 }
 
+func (mod *Module) copyForCheck() *Module {
+	local := mod.Copy()
+	local.Cfg.parentCheck = mod.Cfg
+	return local
+}
+
 func temporalProofModule(mod *Module, goal *LabeledFormula, model Node) *Module {
 	// Python: mod = im.module.copy(); set fields from model
-	withLocalMod := mod.Copy()
+	withLocalMod := mod.copyForCheck()
 	withLocalMod.IsolateProof = nil
 	withLocalMod.LabeledProps = nil
 	withLocalMod.ConceptSpaces = nil
@@ -1045,7 +1051,7 @@ func CheckSubgoals(goals []*LabeledFormula, method func(*Module) error, mod *Mod
 			if err != nil {
 				return err
 			}
-			withLocalMod := mod.Copy()
+			withLocalMod := mod.copyForCheck()
 			withLocalMod.LabeledProps = []*LabeledFormula{pgoal}
 			withLocalMod.ConceptSpaces = nil
 			withLocalMod.LabeledConjs = nil
@@ -1232,7 +1238,7 @@ func CheckModule(mod *Module) error {
 		// Create the isolate (flattens module hierarchy, resolves mixins, etc.)
 		// Python: with im.module.copy(): ivy_isolate.create_isolate(isolate)
 		// We copy the module so modifications don't leak.
-		isoMod := mod.Copy()
+		isoMod := mod.copyForCheck()
 		if err := CreateIsolate(isolate, isoMod); err != nil {
 			return fmt.Errorf("create_isolate(%s): %w", isolate, err)
 		}
@@ -1400,7 +1406,7 @@ func MCIsolate(isolate string, mod *Module, method func(*Module) error) error {
 		return err
 	}
 	for _, lineno := range linenos {
-		modCopy := mod.Copy()
+		modCopy := mod.copyForCheck()
 		oldCheckedAssert := mod.Cfg.CheckLineno
 		modCopy.Cfg.CheckLineno = lineno.FileLineKey()
 		cleanup := modCopy.TheoryContext()

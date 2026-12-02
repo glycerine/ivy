@@ -71,6 +71,8 @@ type Config struct {
 	// Failures tracks the number of failed checks during verification.
 	Failures   int
 	traceFiles *traceFiles
+	// parentCheck receives run results from this isolate or subgoal.
+	parentCheck *Config
 
 	// SomeBounded tracks whether any isolate in this session used the BMC
 	// (bounded model checking) verification method. When true, Start prints

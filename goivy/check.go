@@ -1405,6 +1405,7 @@ func startLoaded(filename string, cfg *Config, load func(mod *Module) error) err
 	// Python ivy_check.py:1028-1029: some_bounded = False at start() entry.
 	// Reset the flag in case the caller is reusing a Config across runs.
 	cfg.SomeBounded = false
+	cfg.UsedSorry = false
 
 	mod := New()
 	mod.Cfg = cfg
