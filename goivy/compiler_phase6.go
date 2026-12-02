@@ -970,11 +970,7 @@ func (c *Compiler) CompileNativeArg(node Node) (Expr, error) {
 		for i, a := range atom.Terms {
 			compiled, err := c.SortifyWithInference(a)
 			if err != nil {
-				// Fallback: compile normally
-				compiled, err = c.Thing(a)
-				if err != nil {
-					return nil, err
-				}
+				return nil, err
 			}
 			exprArgs[i] = compiled
 		}
@@ -1057,6 +1053,14 @@ func (c *Compiler) CompileNativeSymbol(node Node) (Expr, error) {
 	return nil, NewIvyError(node, fmt.Sprintf("%s is not a declared symbol or type", name))
 }
 
+// A quoted native field names a symbol or sort. Other fields are arguments.
+func (c *Compiler) compileNativeField(arg Node, fields []string, index int) (Expr, error) {
+	if prefix := index * 2; prefix < len(fields) && strings.HasSuffix(fields[prefix], "\"") {
+		return c.CompileNativeSymbol(arg)
+	}
+	return c.CompileNativeArg(arg)
+}
+
 // CompileNativeAction compiles a native action.
 // Corresponds to Python's compile_native_action(self) (ivy_compiler.py:777-780).
 func (c *Compiler) CompileNativeAction(node Node) (Expr, error) {
@@ -1076,20 +1080,9 @@ func (c *Compiler) CompileNativeAction(node Node) (Expr, error) {
 
 	compiled := make([]Expr, len(args))
 	for i := 1; i < len(args); i++ {
-		argIdx := i - 1 // Python enumerates from 0 for args[1:]
-		fieldIdx := argIdx * 2
-		useSymbol := fieldIdx < len(fields) && strings.HasSuffix(fields[fieldIdx], "\"")
-
-		var r Expr
-		var err error
-		if useSymbol {
-			r, err = c.CompileNativeSymbol(args[i])
-		} else {
-			r, err = c.CompileNativeArg(args[i])
-		}
+		r, err := c.compileNativeField(args[i], fields, i-1)
 		if err != nil {
-			compiled[i] = NewConst("native_arg", TopS)
-			continue
+			return nil, astContextError(args[i], err)
 		}
 		compiled[i] = r
 	}
@@ -1171,11 +1164,10 @@ func (c *Compiler) CompileNativeDef(node Node) (Node, error) {
 	newArgs := make([]Node, len(args))
 	if atom, ok := args[0].(*Atom); ok {
 		compiled, err := c.CompileNativeName(atom)
-		if err == nil {
-			newArgs[0] = c.Module.Cfg.AstCfg.NewCompiledNode(compiled)
-		} else {
-			newArgs[0] = args[0]
+		if err != nil {
+			return nil, astContextError(atom, err)
 		}
+		newArgs[0] = c.Module.Cfg.AstCfg.NewCompiledNode(compiled)
 	} else {
 		newArgs[0] = args[0]
 	}
@@ -1187,23 +1179,11 @@ func (c *Compiler) CompileNativeDef(node Node) (Node, error) {
 		fields = strings.Split(nc.Code, "`")
 	}
 	for i := 2; i < len(args); i++ {
-		fieldIdx := (i - 2) * 2
-		useSymbol := fieldIdx < len(fields) && strings.HasSuffix(fields[fieldIdx], "\"")
-		if useSymbol {
-			compiled, err := c.CompileNativeSymbol(args[i])
-			if err != nil {
-				newArgs[i] = args[i]
-				continue
-			}
-			newArgs[i] = c.Module.Cfg.AstCfg.NewCompiledNode(compiled)
-		} else {
-			compiled, err := c.CompileNativeArg(args[i])
-			if err != nil {
-				newArgs[i] = args[i]
-				continue
-			}
-			newArgs[i] = c.Module.Cfg.AstCfg.NewCompiledNode(compiled)
+		compiled, err := c.compileNativeField(args[i], fields, i-2)
+		if err != nil {
+			return nil, astContextError(args[i], err)
 		}
+		newArgs[i] = c.Module.Cfg.AstCfg.NewCompiledNode(compiled)
 	}
 	return node.Clone(newArgs), nil
 }

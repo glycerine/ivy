@@ -301,3 +301,9 @@ The compiler now retains the parser’s label atom. Local checking and assertion
 **Fixed.** A misspelled `attribute chek = true`, a `check` attribute on a nonexistent owner, and `attribute complete = bogus` all produced `OK`. Python rejects each declaration at its source line. Go stored arbitrary attributes without consulting its tables of supported attributes and logics.
 
 The shared compiler now checks the owner, attribute name, and requested completeness logic before registering the declaration. `TestCheckerValidatesAttributeDeclarations` checks the errors and valid module, action, relation, and type attributes across Ivy 1.6, 1.7, and 1.8.
+
+## Native templates accepted undeclared symbol references
+
+**Fixed.** A native definition or action could reference an undeclared Ivy symbol inside a quoted template field and still compile successfully. Definitions kept the uncompiled field. Actions substituted a new constant named `native_arg`. Python rejected the reference during compilation.
+
+Both forms now use the same field-resolution rule and propagate compilation errors. `TestCompilerRejectsUnresolvedNativeTemplateReferences` covers the two source forms, a valid reference to a declared unary relation, and an unquoted native name.

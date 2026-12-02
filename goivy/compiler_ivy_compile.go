@@ -700,8 +700,7 @@ func (as *ARGSetup) ProcessDecls(decls []Node) error {
 			for _, arg := range n.DeclArgs {
 				compiled, err := as.Compiler.CompileNativeDef(arg)
 				if err != nil {
-					pp("ARGSetup: compiling native: %v", err)
-					continue
+					return astContextError(arg, err)
 				}
 				mod.Natives = append(mod.Natives, compiled)
 			}

@@ -9,6 +9,26 @@ import (
 	"testing"
 )
 
+func TestCompilerRejectsUnresolvedNativeTemplateReferences(t *testing.T) {
+	for _, tc := range []struct{ name, prefix, suffix string }{
+		{"definition", "<<< impl\n", "\n>>>"},
+		{"action", "action step = { <<<\n", "\n>>> }"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			const header = "#lang ivy1.7\ntype t\nrelation indexed(X:t)\n"
+			src := header + tc.prefix + "\"`absent`\"" + tc.suffix + "\n"
+			err := StartSourceWithConfig("template.ivy", src, NewConfig())
+			if err == nil || !strings.Contains(err.Error(), "absent is not a declared symbol or type") {
+				t.Errorf("undeclared symbol: %v", err)
+			}
+			src = header + tc.prefix + "\"`indexed`\" `callee`" + tc.suffix + "\n"
+			if _, err := IvyFromString(src); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 // ============================================================================
 // §6.3 #27: DomainSetup.Native is a no-op
 // ============================================================================
@@ -70,6 +90,7 @@ func TestARGSetupNative_CompilesAndAppends(t *testing.T) {
 func TestCompileNativeDef_FieldBasedDecision(t *testing.T) {
 	cfg := NewAstConfig()
 	c := newTestCompiler()
+	c.Sig.Symbols.Set("symParam", &SymbolEntry{Sort: Boolean})
 
 	// Template: `arg0`"` — fields[0]="" (no quote ending → arg), fields[2] ends with " → symbol
 	// But we need a simpler case. Let's test:
@@ -95,10 +116,12 @@ func TestCompileNativeDef_FieldBasedDecision(t *testing.T) {
 		t.Fatalf("expected 4 args, got %d", len(cArgs))
 	}
 
-	// args[0] should be CompiledNode (name compiled)
+	// The name and the quoted symbol both compile.
 	if _, ok := cArgs[0].(*CompiledNode); !ok {
-		// Name may fail to compile in test context — that's ok, just check it's present
-		t.Logf("args[0] type: %T (name compilation may fail without full sig)", cArgs[0])
+		t.Fatalf("compiled name has type %T", cArgs[0])
+	}
+	if _, ok := cArgs[3].(*CompiledNode); !ok {
+		t.Fatalf("compiled symbol has type %T", cArgs[3])
 	}
 
 	// args[1] should be the NativeCode template (preserved as-is)
