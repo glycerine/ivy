@@ -5396,9 +5396,9 @@ func (s *Session) runCheckWithContext(ctx context.Context, mode string, options 
 	case "bounded":
 		// Bounded model checking via bmc.CheckIsolate + Z3.
 		// Matches Python ivy_ui_cti.py bmc_conjecture / ivy_bmc.py check_isolate.
-		conjs := s.CompiledModule.LabeledConjs
-		if len(conjs) == 0 {
-			return &WebUICheckResult{Result: "pass", Message: "No conjectures to check (BMC)"}
+		mod := s.CompiledModule
+		if !hasBoundedChecks(mod) {
+			return &WebUICheckResult{Result: "pass", Message: "No conjectures or actions to check (BMC)"}
 		}
 		nSteps := 10
 		if options.Bound > 0 {
@@ -5407,7 +5407,7 @@ func (s *Session) runCheckWithContext(ctx context.Context, mode string, options 
 		if s.CTIUI != nil {
 			s.CTIUI.CurrentBound = nSteps
 		}
-		bmcCfg := goivy.DefaultConfig(s.CompiledModule, nSteps)
+		bmcCfg := goivy.DefaultConfig(mod, nSteps)
 		var bmcResult *goivy.BMCResult
 		var bmcErr error
 		func() {
@@ -5630,6 +5630,20 @@ func (s *Session) runCheckWithContext(ctx context.Context, mode string, options 
 	default:
 		return &WebUICheckResult{Result: "error", Message: "Unknown mode: " + mode}
 	}
+}
+
+func hasBoundedChecks(mod *goivy.Module) bool {
+	if len(mod.LabeledConjs) > 0 || len(mod.Initializers) > 0 || mod.Actions.Get("initialize") != nil {
+		return true
+	}
+	for name := range mod.PublicActions.All() {
+		// The browser compiler exports an environment choice even in an empty program.
+		env, ok := mod.Actions.Get(name).(*goivy.LogicEnvAction)
+		if !ok || len(env.Branches) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // syncAbstractValue propagates the ConceptInteractiveSession's abstract value

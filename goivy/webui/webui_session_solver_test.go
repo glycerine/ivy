@@ -69,6 +69,27 @@ func TestRunCheckReportsUntranslatableInvariant(t *testing.T) {
 	}
 }
 
+func TestBoundedRunCheckChecksAssertionsWithoutInvariants(t *testing.T) {
+	for _, tc := range []struct{ assertion, verdict string }{{"false", "fail"}, {"true", "pass"}} {
+		s := NewSession(goivy.NewConfig(), "assertion-only")
+		source := "#lang ivy1.7\nexport action step = { assert " + tc.assertion + " }\n"
+		if err := s.LoadFileContent("assertion.ivy", []byte(source)); err != nil {
+			t.Fatal(err)
+		}
+		result := s.RunCheckWithOptions("bounded", CheckOptions{Bound: 1})
+		if result.Result != tc.verdict || !result.Z3Contacted {
+			t.Errorf("assert %s: verdict %q, solver contacted %t: %s", tc.assertion, result.Result, result.Z3Contacted, result.Message)
+		}
+	}
+	s := NewSession(goivy.NewConfig(), "no-obligations")
+	if err := s.LoadFileContent("empty.ivy", []byte("#lang ivy1.7\nrelation p\n")); err != nil {
+		t.Fatal(err)
+	}
+	if result := s.RunCheck("bounded"); result.Result != "pass" || result.Z3Contacted {
+		t.Errorf("empty check: verdict %q, solver contacted %t, exports %d, initializers %v, conjectures %d", result.Result, result.Z3Contacted, s.CompiledModule.PublicActions.Len(), s.CompiledModule.Initializers, len(s.CompiledModule.LabeledConjs))
+	}
+}
+
 // --- Step 0: AG initialization ---
 
 func TestSolverARGInitialized(t *testing.T) {

@@ -83,3 +83,9 @@ Trace checking now propagates solver and model reconstruction errors. `TestBMCRe
 **Fixed.** An ordinary property with `globally p`, an axiom with `eventually p`, and an action asserting `globally p` all parsed successfully. Python Ivy reports a located error for each declaration in source order in Ivy 1.6, 1.7 and 1.8. GoIvy only printed warnings and passed the formulas to the compiler.
 
 The shared parser check records errors for the current input, including nested declarations. `TestParserRejectsTemporalOperatorsInStateFormulas` covers all three versions and valid inputs on the same configuration. `TestParserCollectsNestedAndTopLevelDiagnostics` checks ordering with a duplicate declaration. The native checker matched Python’s three diagnostic lines and exit status in all three versions.
+
+## The browser skipped bounded assertion checks without invariants
+
+**Fixed.** A file containing only `export action step = { assert false }` received a bounded `pass` in the browser without contacting the solver. Both Python Ivy and the native Go checker found an assertion failure. The browser returned early whenever the conjecture list was empty.
+
+The bounded checker now runs when actions or initializers need checking. `TestBoundedRunCheckChecksAssertionsWithoutInvariants` verifies a failing assertion, a passing assertion and a program with no obligations that still avoids a solver call.
