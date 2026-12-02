@@ -64,6 +64,29 @@ func TestTacticChoiceWithoutExplicitExports(t *testing.T) {
 	}
 }
 
+func TestTacticChoiceAllowsDifferentArgumentsOnSuccessiveCalls(t *testing.T) {
+	src := "#lang ivy1.7\ntype node = {a,b}\nrelation seen(X:node)\nafter init { seen(X) := false }\nexport action touch(n:node) = { seen(n) := true }\ninvariant ~(seen(a) & seen(b))\n"
+	mod, err := goivy.IvyFromString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag := goivy.NewAnalysisGraph(mod)
+	initial := ag.AddInitialState(mod.InitCond, nil)
+	tc := goivy.NewTacticsContext(ag, mod)
+	bad := goivy.NegateClauses(tc.GetSafetyProperty())
+	step := goivy.GetBigAction(ag)
+	post := initial.Clauses
+	solver := goivy.NewSolver(mod, nil)
+	defer solver.Close()
+	for depth := 1; depth <= 2; depth++ {
+		post = tc.ForwardImage(post, step)
+		sat, err := solver.ClausesSat(goivy.AndClausesTyped(post, bad))
+		if err != nil || sat != (depth == 2) {
+			t.Errorf("after %d calls both nodes seen=%t, error=%v", depth, sat, err)
+		}
+	}
+}
+
 func TestUPDRProvesPreservedBoolean(t *testing.T) {
 	src := "#lang ivy1.7\nvar p:bool\nafter init { p := true }\nexport action step = { p := true }\ninvariant p\n"
 	mod, err := goivy.IvyFromString(src)

@@ -397,3 +397,9 @@ The tactic now checks the diagram against the forward image. For an unsatisfiabl
 **Fixed.** For the ground fact `link(0:client, 0:server)`, Go collected just one argument named `0` and also counted the relation head as a constant. Its learned exclusion applied only to server `0`. Python collected both typed arguments and generalized the exclusion to every client and server.
 
 Formula and clause constant collection now share the argument traversal and deduplicate by typed identity. `TestCoreGeneralizationDistinguishesSameNamedConstantsBySort` checks collection order and verifies the learned fact by solver implication.
+
+## Successive public calls shared the same action arguments
+
+**Fixed.** With two nodes and an exported action `touch(n)` that sets `seen(n)`, the transition relation used by UPDR could never reach a state in which both nodes had been seen. It left the formal parameter free across action invocations. Python bounded checking found the path `touch(a)`, `touch(b)` at depth two.
+
+The tactic now uses the environment action to bind each branch's arguments and return values at the call boundary. `TestTacticChoiceAllowsDifferentArgumentsOnSuccessiveCalls` checks that reaching both nodes takes two transitions. The client/server browser proof also derives its semaphore invariant with the corrected transition relation.

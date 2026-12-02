@@ -419,7 +419,8 @@ func GetBigActionWithError(ag *AnalysisGraph) (ActionsAction, error) {
 		}
 		branches = append(branches, act)
 	}
-	choice := NewChoiceActionOn(ag.Domain.Cfg.ActCfg, branches...)
+	// Each external call binds its own parameters and return values.
+	choice := NewEnvActionOn(ag.Domain.Cfg.ActCfg, branches...)
 	choice.Label = strings.Join(names, " + ")
 	ag.RegisterActionNames(choice, names)
 	return choice, nil
