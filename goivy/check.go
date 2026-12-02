@@ -1405,7 +1405,8 @@ func StartSourceWithConfig(filename, source string, cfg *Config) error {
 
 func startLoaded(filename string, cfg *Config, load func(mod *Module) error) error {
 	// Python ivy_check.py:1028-1029: some_bounded = False at start() entry.
-	// Reset the flag in case the caller is reusing a Config across runs.
+	// Start each input with its own verdict when callers reuse a Config.
+	cfg.Failures = 0
 	cfg.SomeBounded = false
 	cfg.UsedSorry = false
 	cfg.CheckedActionFound = false

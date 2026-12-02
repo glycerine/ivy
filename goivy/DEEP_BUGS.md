@@ -53,3 +53,9 @@ Checker-created module copies now report use of `sorry` to their enclosing check
 **Fixed.** With `action=a`, GoIvy printed `PASS` for the invariant and assertion of exported action `a`, then exited with `a is not an exported action of any isolate`. Python Ivy exited successfully. GoIvy recorded the match on the isolate copy and checked for it on the outer module.
 
 Isolates now report a selected export to their enclosing checks. `TestCheckSelectedExportAcrossIsolates` verifies a successful match and a subsequent file in which the action is missing. The rebuilt checker also reports `OK` on the original input.
+
+## Failed checks leaked into subsequent files
+
+**Fixed.** After a failed Ivy 1.6 property, checking `property true` in Ivy 1.7 with the same configuration returned `failed checks: 1`. Another failing property in Ivy 1.8 reported two failures. Each input contained only one property.
+
+The common checker entry point now resets the failure count for each file. `TestCheckCountsFailuresPerInput` alternates valid and invalid properties across all three language versions using one configuration.

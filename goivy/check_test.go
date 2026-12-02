@@ -26,6 +26,25 @@ func TestCheckSelectedExportAcrossIsolates(t *testing.T) {
 	}
 }
 
+func TestCheckCountsFailuresPerInput(t *testing.T) {
+	cfg := NewConfig()
+	for _, tc := range []struct {
+		version, property string
+		wantFailures      int
+	}{
+		{"1.6", "false", 1},
+		{"1.7", "true", 0},
+		{"1.8", "false", 1},
+		{"1.6", "true", 0},
+	} {
+		source := "#lang ivy" + tc.version + "\nproperty " + tc.property + "\n"
+		err := StartSourceWithConfig("property.ivy", source, cfg)
+		if cfg.Failures != tc.wantFailures || (err != nil) != (tc.wantFailures != 0) {
+			t.Errorf("Ivy %s property %s: got %d failures, error %v, want %d failures", tc.version, tc.property, cfg.Failures, err, tc.wantFailures)
+		}
+	}
+}
+
 // --- BaseChecker tests ---
 
 func TestBaseCheckerCreate(t *testing.T) {
