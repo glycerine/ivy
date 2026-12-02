@@ -168,8 +168,7 @@ func (t *Translator) EnumEq(t1, t2 Expr, sort *LogicEnumeratedSort) (*smt.Z3Expr
 	return nil, nil // use default Z3 enum equality
 }
 
-// Numeral is for custom numeral handling (range sort clamping).
-// Returns non-nil Expr to override default; nil to use default.
+// Numeral translates a numeral in its Ivy sort, including range clamping.
 // Corresponds to Python's numeral_to_z3 (ivy_solver.py:388-404).
 //
 // This method must use t.Ctx (the translator's own Z3Context) for all
@@ -1192,9 +1191,11 @@ func (t *Translator) translateVarOrConst(name string, sort Sort) (smt.Z3Expr, er
 	// Check for numeral with special handling (range sort clamping).
 	// Python term_to_z3 lines 439-440: if term.is_numeral(): res = numeral_to_z3(term.rep)
 	if z3bridgeIsNumeralName(name) {
-		if result, err := t.Numeral(name, sort); result != nil {
-			return *result, err
+		result, err := t.Numeral(name, sort)
+		if err != nil {
+			return smt.Z3Expr{}, err
 		}
+		return *result, nil
 	} else if es, ok := sort.(*LogicEnumeratedSort); ok && t.s != nil && t.s.sig != nil {
 		// Python ivy_solver.py:511:
 		//   elif ivy_logic.is_enumerated(term) and ivy_logic.is_interpreted_sort(term.sort):

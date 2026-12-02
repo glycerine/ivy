@@ -3335,6 +3335,29 @@ func TestRealNumeralsUseRealDivision(t *testing.T) {
 	}
 }
 
+func TestCheckerReportsMalformedNativeNumerals(t *testing.T) {
+	for _, tc := range []struct {
+		sort, literal string
+		valid         bool
+	}{
+		{"int", "0xfz", false}, {"bv[8]", "0b2", false},
+		{"int", "0xff", true}, {"", "0xfz", true},
+	} {
+		src := "#lang ivy1.7\ntype t\n"
+		if tc.sort != "" {
+			src += "interpret t -> " + tc.sort + "\n"
+		}
+		term := "(" + tc.literal + ":t)"
+		err := StartSourceWithConfig("numeral.ivy", src+"property "+term+" = "+term+"\n", NewConfig())
+		if tc.valid && err != nil {
+			t.Errorf("literal %s in %q: %v", tc.literal, tc.sort, err)
+		}
+		if !tc.valid && (err == nil || !strings.Contains(err.Error(), "cannot parse numeral") || !strings.Contains(err.Error(), tc.literal)) {
+			t.Errorf("literal %s in %q: got %v, want a numeral conversion error", tc.literal, tc.sort, err)
+		}
+	}
+}
+
 // TestNumeralToZ3_BvValue verifies NumeralToZ3 creates BvVal for BV sorts.
 func TestZ3BridgeNumeralToZ3_BvValue(t *testing.T) {
 	sig := NewSig()

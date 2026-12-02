@@ -187,3 +187,9 @@ Rebuilt conditionals now cache the sort of their new then-branch, as Python does
 **Fixed.** With `interpret t -> real`, Go proved `(1:t) / (2:t) = (0:t)` and rejected `(1:t) / (2:t) > (0:t)`. Both numeral translation paths constructed integer solver values for real literals, so the solver performed integer division. Python gives the opposite verdicts.
 
 The solver and translator now share numeral conversion and construct the value in its declared solver sort. `TestRealNumeralsUseRealDivision` checks both properties over reals and integers and inspects the resulting sort through the direct solver API.
+
+## Invalid native numerals became unconstrained constants
+
+**Fixed.** The checker reported `OK` for `(0xfz:t) = (0xfz:t)` over integers and for the analogous expression with `0b2` over bit vectors. The numeral parser returned an error and no solver term. Translation ignored the error and created an ordinary constant, so the malformed expression became a provable equality.
+
+Term translation now propagates conversion errors. `TestCheckerReportsMalformedNativeNumerals` checks both errors, a valid hexadecimal integer, and the same spelling in an uninterpreted sort where Python permits it.
