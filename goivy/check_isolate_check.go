@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -1546,22 +1545,12 @@ func AllAssertLinenos(mod *Module) ([]Location, error) {
 // Corresponds to Python: iu.parse_int_subscripts(method_name)
 func parseBMCParams(methodName string) (nSteps, nUnroll int, err error) {
 	nUnroll = -1
-	if !strings.HasPrefix(methodName, "bmc[") {
-		return 0, -1, fmt.Errorf("invalid BMC method specifier: %q", methodName)
+	method, params, err := ParseIntSubscripts(methodName)
+	if err != nil {
+		return 0, -1, err
 	}
-	rest := methodName[3:] // "bmc" prefix removed, rest starts with "["
-	var params []int
-	for len(rest) > 0 && rest[0] == '[' {
-		end := strings.Index(rest, "]")
-		if end < 0 {
-			return 0, -1, fmt.Errorf("invalid BMC method specifier: %q (missing ']')", methodName)
-		}
-		val, err := strconv.Atoi(rest[1:end])
-		if err != nil {
-			return 0, -1, fmt.Errorf("invalid BMC method specifier: %q (%w)", methodName, err)
-		}
-		params = append(params, val)
-		rest = rest[end+1:]
+	if method != "bmc" {
+		return 0, -1, fmt.Errorf("invalid BMC method specifier: %q", methodName)
 	}
 	if len(params) < 1 || len(params) > 2 {
 		return 0, -1, fmt.Errorf("BMC method specifier should be bmc[<steps>] or bmc[<steps>][<unroll>]. Got %q", methodName)

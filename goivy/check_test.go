@@ -1405,6 +1405,15 @@ func TestParseBMCParamsMissingCloseBracket(t *testing.T) {
 	}
 }
 
+func TestCheckerRejectsTrailingTextInBMCMethod(t *testing.T) {
+	for _, method := range []string{"bmc[1]junk", "bmc[1]junk[3]", "bmc[1][2]]"} {
+		mod := loadBMCFixture(t, method)
+		if err := CheckModule(mod); err == nil || !strings.Contains(err.Error(), method) {
+			t.Errorf("checking method %q returned %v", method, err)
+		}
+	}
+}
+
 // --- SomeBounded (BMC flag) tests ---
 //
 // Mirrors Python ivy_check.py's `some_bounded` global, which is set when an

@@ -523,3 +523,9 @@ The AIG encoder now compares bit-vectors bit for bit. Only enumerations and rang
 **Fixed.** A 64-bit all-ones latch appeared as `-1` and a 65-bit latch containing `18446744073709551617` appeared as `1`. The trace decoder accumulated the bits in a signed machine integer. Python reported the full unsigned value.
 
 Wide bit-vector traces now decode into an arbitrary-precision integer. Small words retain the existing fast path. `TestAigerTraceKeepsWideBitVectorValues` checks the decimals returned by the latch-state decoder.
+
+## Malformed BMC method names silently selected a shorter bound
+
+**Fixed.** The checker accepted `bmc[1]junk[3]` and ran a one-step check without the requested unroll parameter. Its method parser stopped at the first character outside a bracketed number and ignored the remainder. Python's subscript parser rejects the malformed name.
+
+BMC now uses the shared integer-subscript parser and validates the method name and parameter count. `TestCheckerRejectsTrailingTextInBMCMethod` exercises three previously accepted suffixes through the isolate checker.
