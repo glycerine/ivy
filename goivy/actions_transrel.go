@@ -1288,7 +1288,10 @@ func ComposeStateAction(
 		// Python uses and_clauses (no rename_distinct), so use AndClausesTyped.
 		preTest := AndClausesTyped(sc, action.Pre, axioms)
 		slv := NewSolver(mod, nil)
-		model, _ := slv.GetModelClauses(preTest)
+		model, err := slv.GetModelClauses(preTest)
+		if err != nil {
+			return nil, err
+		}
 		if model != nil {
 			// Python: trans = extract_pre_post_model(pre_test, model, au)
 			//         post_updated = [new(s) for s in au]

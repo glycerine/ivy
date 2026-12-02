@@ -1292,6 +1292,31 @@ func TestArtCheckSafetyChecksActionAssertions(t *testing.T) {
 	}
 }
 
+func TestGraphActionPreconditionReportsSolverError(t *testing.T) {
+	sig := NewSig()
+	number := &UninterpretedSort{Name: "number"}
+	sig.Sorts.Set("number", number)
+	sig.Interp.Set("number", "int")
+	mod := NewWithSig(sig)
+	action := NewAssertAction(&Eq{T1: NewConst("0xfz", number), T2: NewConst("0", number)})
+	mod.SetAction("step", action)
+	ag := NewAnalysisGraph(mod)
+	pre := testState(mod)
+	ag.Add(pre, nil)
+	if post, err := ag.Execute(true, action, pre, nil, "step"); post != nil || err == nil ||
+		!strings.Contains(err.Error(), "cannot parse numeral") {
+		t.Errorf("checked action returned state %v, error %v", post, err)
+	}
+	post, err := ag.Execute(false, action, pre, nil, "step")
+	if err != nil {
+		t.Fatalf("building unchecked graph edge: %v", err)
+	}
+	result := ag.CheckSafety(true, post)
+	if result.Safe || result.Cex != nil || result.Err == nil || !strings.Contains(result.Err.Error(), "cannot parse numeral") {
+		t.Errorf("local safety returned %+v", result)
+	}
+}
+
 func TestArtCheckSafetySatisfiedAssertion(t *testing.T) {
 	ag := testGraph()
 	// Add an assertion that is True.

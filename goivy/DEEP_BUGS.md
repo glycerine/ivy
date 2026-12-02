@@ -331,3 +331,9 @@ Zero-argument application now uses the logic symbol’s ordinary call operation,
 **Fixed.** An unmatched backtick inside a closed native block caused Go to consume the remainder as a field name. Native declarations, actions, and types could then pass checking. Python reported an unterminated back-quote at the opening line of the block.
 
 The shared parser now records that syntax error before compilation. `TestParserRejectsUnterminatedNativeField` checks paired and unpaired delimiters in native declarations, actions, types, and expressions under Ivy 1.6, 1.7, and 1.8.
+
+## Action execution mistook a solver error for a safe precondition
+
+**Fixed.** A graph action asserting a comparison with the malformed integer `0xfz` executed successfully with precondition checks enabled. Rechecking the edge also reported it safe. The transition composer discarded the solver’s translation error and continued because it had received no counterexample model.
+
+Checked execution now returns that error before adding a successor. `TestGraphActionPreconditionReportsSolverError` also builds an unchecked edge and verifies that local safety returns the diagnostic when asked to check it.
