@@ -293,7 +293,10 @@ func SmallModelClauses(cls *Clauses, finalCond []FinalCond, shrink bool, m *Modu
 	slv := NewSolver(m, sopts)
 	model, err := slv.GetSmallModelWithCond(cls, sorts, nil, finalCond, shrink)
 	if err != nil {
-		panic(err)
+		if ivyErr, ok := err.(*IvyError); ok {
+			panic(ivyErr)
+		}
+		panic(&IvyError{Msg: err.Error()})
 	}
 	if shrink && model != nil {
 		fmt.Println("searching for a small model... done")

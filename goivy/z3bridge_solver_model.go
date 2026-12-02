@@ -1314,7 +1314,7 @@ func (s *Solver) GetSmallModelWithCond(
 				for _, afmla := range assumes {
 					af, aerr := s.ClausesToZ3(afmla)
 					if aerr != nil {
-						continue
+							return nil, aerr
 					}
 					z3solver.Assert(af)
 				}
@@ -1330,7 +1330,7 @@ func (s *Solver) GetSmallModelWithCond(
 				s.showVCsFinalCond("assume", cond)
 				zCond, err := s.ClausesToZ3(cond)
 				if err != nil {
-					continue
+					return nil, err
 				}
 				z3solver.Assert(zCond)
 				assumes = append(assumes, fc.Cond()) // track for non-incremental replay
@@ -1350,7 +1350,7 @@ func (s *Solver) GetSmallModelWithCond(
 				}
 				zCond, err := s.ClausesToZ3(cond)
 				if err != nil {
-					continue
+					return nil, err
 				}
 				finalCheck := check
 				if proveGoal != nil {

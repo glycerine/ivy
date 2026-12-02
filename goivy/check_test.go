@@ -45,6 +45,14 @@ func TestCheckCountsFailuresPerInput(t *testing.T) {
 	}
 }
 
+func TestCheckRejectsUntranslatableInvariant(t *testing.T) {
+	const source = "#lang ivy1.7\nvar p : bool\ninvariant globally p\n"
+	err := StartSourceWithConfig("invariant.ivy", source, NewConfig())
+	if err == nil || !strings.Contains(err.Error(), "LogicGlobally") {
+		t.Fatalf("checking an unsupported invariant returned %v", err)
+	}
+}
+
 // --- BaseChecker tests ---
 
 func TestBaseCheckerCreate(t *testing.T) {

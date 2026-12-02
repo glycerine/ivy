@@ -1144,7 +1144,17 @@ func CheckSubgoals(goals []*LabeledFormula, method func(*Module) error, mod *Mod
 // CheckModule is the top-level module checker. It determines which
 // isolates to check and dispatches to the appropriate checking method.
 // This corresponds to Python's check_module.
-func CheckModule(mod *Module) error {
+func CheckModule(mod *Module) (err error) {
+	// Nested solver callbacks raise Ivy errors through the history API.
+	defer func() {
+		if r := recover(); r != nil {
+			if ivyErr, ok := r.(*IvyError); ok {
+				err = ivyErr
+				return
+			}
+			panic(r)
+		}
+	}()
 	if mod.Cfg.TraceDir != "" || mod.Cfg.TraceOutput != "" {
 		files, err := openTraceFiles(mod.Cfg.TraceDir)
 		if err != nil {

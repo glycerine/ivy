@@ -1017,6 +1017,26 @@ func (f *z3BridgeTestFinalCond) Unsat() bool {
 }
 func (f *z3BridgeTestFinalCond) Assume() bool { return f.assume }
 
+func TestSolverRejectsUntranslatableFinalConditions(t *testing.T) {
+	temporal, err := NewGlobally(nil, NewConst("p", Boolean))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, incremental := range []bool{true, false} {
+		for _, assume := range []bool{true, false} {
+			opts := DefaultSolverOptions()
+			opts.Incremental = incremental
+			slv := NewSolver(New(), opts)
+			fc := &z3BridgeTestFinalCond{cond: NewClauses([]Expr{temporal}, nil, nil), assume: assume}
+			next := &z3BridgeTestFinalCond{cond: FalseClauses(nil)}
+			_, err := slv.GetSmallModelWithCond(TrueClauses(nil), nil, nil, []FinalCond{fc, next}, false)
+			if err == nil || next.starts != 0 || fc.sats != 0 || fc.unsats != 0 {
+				t.Errorf("incremental=%t assume=%t: error %v, next checker started %d times, verdict callbacks %d", incremental, assume, err, next.starts, fc.sats+fc.unsats)
+			}
+		}
+	}
+}
+
 // --- Test: New creates a working solver ---
 
 func TestZ3BridgeNewSolver(t *testing.T) {

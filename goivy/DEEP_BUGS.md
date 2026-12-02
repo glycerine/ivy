@@ -65,3 +65,9 @@ The common checker entry point now resets the failure count for each file. `Test
 **Fixed.** With `export action initialize = { assert false }`, a true invariant, and `attribute method = bmc[2]`, the native checker printed `BOUNDED` and `OK` and exited successfully. Python Ivy stopped at the failed initializer. The web checker also labeled a BMC initialization error `pass`. BMC returned a diagnostic string, and both callers interpreted the absence of a counterexample trace as success.
 
 BMC now returns the execution error to both callers. `TestCheckBMCRejectsFailedInitialize` checks the underlying action failure, and `TestBoundedRunCheckReportsInitializeError` checks the browser verdict. The rebuilt CLI exits with status 1 on the failing input and still accepts the bounded-check fixture.
+
+## The solver silently skipped obligations it could not translate
+
+**Fixed.** GoIvy printed `OK` for `invariant globally p` even though its first-order solver could not translate that invariant. Python Ivy stopped during translation. The Go solver also ignored translation errors in assumptions. Both incremental and non-incremental modes continued to the next obligation without reporting an error.
+
+The solver now returns the translation error, and the checker reports it to the caller. `TestSolverRejectsUntranslatableFinalConditions` covers assumptions and assertions in both modes. `TestCheckRejectsUntranslatableInvariant` checks the verdict on the full Ivy input.
