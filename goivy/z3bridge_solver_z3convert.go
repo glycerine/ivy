@@ -234,26 +234,12 @@ func (s *Solver) BinaryInterpolant(clauses2, clauses1 *Clauses) (*Clauses, error
 	itpTr := s.NewTranslatorWithInterpolation()
 	defer itpTr.Close()
 
-	// Wire up native lookups on the interpolation translator so that
-	// polymorphic symbols and native interpretations are handled.
-	//iptTr.Sorts = s.tr.Sorts
-	//iptTr.Relations = s.tr.Relations
-	//iptTr.Functions = s.tr.Functions
-	//itpTr.LookupNative = s.tr.LookupNative
-	//itpTr.SolverName = s.tr.SolverName
-
 	// Re-translate both clause sets into the interpolation context.
-	itpSolver := &Solver{
-		tr:   itpTr,
-		opts: s.opts,
-		sig:  s.sig,
-	}
-
-	z2, err := itpSolver.ClausesToZ3(clauses2)
+	z2, err := itpTr.s.ClausesToZ3(clauses2)
 	if err != nil {
 		return nil, fmt.Errorf("binary_interpolant: translating clauses2: %w", err)
 	}
-	z1, err := itpSolver.ClausesToZ3(clauses1)
+	z1, err := itpTr.s.ClausesToZ3(clauses1)
 	if err != nil {
 		return nil, fmt.Errorf("binary_interpolant: translating clauses1: %w", err)
 	}

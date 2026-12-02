@@ -258,11 +258,18 @@ func (s *Solver) NewTranslator() *Translator {
 // constants/functions — this is the Go equivalent of Python's
 // "z3.Solver() instances within a Module context share z3_sorts".
 func (s *Solver) NewTranslatorWithCache(cache *Z3SessionCache) *Translator {
-	return &Translator{
-		s:     s,
-		cache: cache,
-		Ctx:   cache.Ctx,
+	// Native operations use the solver's translator. Give this translator
+	// its own binding so every native handle comes from its cache's context.
+	local := &Solver{
+		mod: s.mod, sig: s.sig, opts: s.opts, z3u: s.z3u,
+		HandleRangeSorts: s.HandleRangeSorts,
 	}
+	return local.bindTranslator(cache)
+}
+
+func (s *Solver) bindTranslator(cache *Z3SessionCache) *Translator {
+	s.tr = &Translator{s: s, cache: cache, Ctx: cache.Ctx}
+	return s.tr
 }
 
 func (t *Translator) Close() error {

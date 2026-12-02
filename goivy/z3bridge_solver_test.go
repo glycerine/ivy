@@ -3389,6 +3389,37 @@ func TestCheckWideNativeNumerals(t *testing.T) {
 	}
 }
 
+func TestPrivateTranslatorsOwnNativeSortsAndOperations(t *testing.T) {
+	word := &UninterpretedSort{Name: "word"}
+	sig := NewSig()
+	sig.Interp.Set(word.Name, "bv[3]")
+	s := NewSolverFromSig(sig, nil)
+	defer s.Close()
+	for _, tc := range []struct {
+		name string
+		new  func() *Translator
+	}{{"ordinary", s.NewTranslator}, {"interpolation", s.NewTranslatorWithInterpolation}} {
+		t.Run(tc.name, func(t *testing.T) {
+			tr := tc.new()
+			defer tr.Ctx.Close()
+			got, err := tr.TranslateSort(word)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Comparing the Go handles also checks their owning context.
+			if got != tr.Ctx.BvSort(3) {
+				t.Fatal("native sort belongs to a different solver context")
+			}
+			add := NewConst("+", logicMustFuncSort(t, word, word, word))
+			sum := MustApply(add, NewConst("7", word), NewConst("1", word))
+			ok, err := tr.Implies(True, &Eq{T1: sum, T2: NewConst("0", word)})
+			if err != nil || !ok {
+				t.Fatalf("three-bit wraparound: implied = %v, error = %v", ok, err)
+			}
+		})
+	}
+}
+
 // TestNumeralToZ3_BvValue verifies NumeralToZ3 creates BvVal for BV sorts.
 func TestZ3BridgeNumeralToZ3_BvValue(t *testing.T) {
 	sig := NewSig()

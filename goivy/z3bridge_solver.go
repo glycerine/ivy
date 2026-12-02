@@ -64,7 +64,7 @@ func NewSolver(mod *Module, opts *SolverOptions) *Solver {
 		HandleRangeSorts: true,
 	}
 	cache := getOrCreateModuleCache(mod)
-	s.tr = s.NewTranslatorWithCache(cache)
+	s.bindTranslator(cache)
 	//s.wireNativeLookup()
 	return s
 }

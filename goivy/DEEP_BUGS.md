@@ -199,3 +199,9 @@ Term translation now propagates conversion errors. `TestCheckerReportsMalformedN
 **Fixed.** Go could not represent the integer `18446744073709551616` or the maximum unsigned 128-bit word. It consequently failed valid claims about integer ordering and bit-vector wraparound. Ivy integers have arbitrary precision, and bit-vector literals are reduced to their declared width.
 
 Literals that fit a signed machine word keep the existing fast path. Larger literals use arbitrary-precision parsing and pass their exact decimal values to the solver. `TestCheckWideNativeNumerals` uses a fixed seed to check 129-bit values across three bases and their 128-bit residues, plus real division and a false integer equality. The native backends and the WebAssembly checker also passed direct large-literal checks.
+
+## Private translators fetched native sorts from a different solver context
+
+**Fixed.** Both a fresh translator and an interpolation translator returned a three-bit sort owned by the parent solver’s context. Native operator lookup also used the parent’s context. Combining those handles with local formulas violated the solver API’s context-ownership requirement.
+
+Each translator now binds native lookup to its own cache and context. Binary interpolation uses that same binding for clause translation. `TestPrivateTranslatorsOwnNativeSortsAndOperations` checks handle ownership before proving three-bit wraparound in each context. Both native backends pass.
