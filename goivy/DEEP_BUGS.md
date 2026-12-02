@@ -155,3 +155,9 @@ Refinement now replaces changed entries and their overload lists in the current 
 **Fixed.** Implementing `source` with `target` left an interpretation for the removed sort and moved `target` ahead of another sort declared earlier. Go rebuilt the sort table by inserting each replacement under its own name. Python removes implemented names from the sort and interpretation tables and preserves the order of the remaining declarations.
 
 `TestCanonizeTypesRemovesImplementedSortInterpretations` checks both tables after refinement, including a surviving native interpretation. The compiler now deletes the implemented names and updates the surviving entries in place.
+
+## Explicit native interpretations accepted unsupported operators
+
+**Fixed.** Go accepted `interpret f -> bfe[0][1]` and `interpret f -> bvadd`, which the native lookup tables could not execute. It also rejected the recognized array operators `arrsel` and `arrupd`. Python validates explicit interpretations against its native relation and function names.
+
+The compiler now recognizes the same operator names. `TestCompileExplicitNativeOperators` checks seven declarations, including the source location for each rejection. Ordinary bit-field expressions still use the separate built-in expression path.

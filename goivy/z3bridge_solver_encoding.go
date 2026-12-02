@@ -319,19 +319,18 @@ func IsSolverSort(name string) bool {
 	return false
 }
 
-// IsSolverOp returns true if the name is a Z3 built-in operation.
+// IsSolverOp recognizes the relation and function names allowed on the
+// right-hand side of an Ivy interpretation declaration.
 func IsSolverOp(name string) bool {
 	xtracer.Trace("ivy_solver.py:240 is_solver_op() ENTER name=%s", name)
+	xtracer.Trace("ivy_solver.py:172 relations() ENTER name=%s", name)
 	switch name {
-	case "+", "-", "*", "/", "mod", "div", "<", "<=", ">", ">=",
-		"bvand", "bvor", "bvxor", "bvnot", "bvadd", "bvsub", "bvmul",
-		"bvudiv", "bvshl", "bvlshr", "bvashr",
-		"concat",
-		"select", "store":
+	case "<", "<=", ">", ">=", "arrsel":
 		return true
 	}
-	// Check for bfe[lo:hi] patterns
-	if len(name) > 4 && name[:3] == "bfe" {
+	xtracer.Trace("ivy_solver.py:228 functions() ENTER name=%s", name)
+	switch name {
+	case "+", "-", "*", "/", "concat", "bvand", "bvor", "bvnot", "arrupd":
 		return true
 	}
 	return false

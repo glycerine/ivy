@@ -6,6 +6,31 @@ import (
 	"testing"
 )
 
+func TestCompileExplicitNativeOperators(t *testing.T) {
+	for _, tc := range []struct {
+		op    string
+		valid bool
+	}{
+		{"bvand", true}, {"arrsel", true}, {"arrupd", true},
+		{"bfe[0][1]", false}, {"bvadd", false}, {"select", false}, {"store", false},
+	} {
+		t.Run(tc.op, func(t *testing.T) {
+			mod := New()
+			// Compile the interpretation declaration before isolate-specific
+			// compatibility checks on its domain and range.
+			src := "#lang ivy1.7\ntype word\nfunction f(X:word,Y:word):word\ninterpret f -> " + tc.op + "\n"
+			err := SourceString("native.ivy", src, mod, mod.Sig, map[string]interface{}{"create_isolate": false})
+			if tc.valid {
+				if err != nil || mod.Sig.Interp.Get("f") != tc.op {
+					t.Fatalf("interpretation = %v, error = %v", mod.Sig.Interp.Get("f"), err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), "line 4: error: "+tc.op+" not a native symbol") {
+				t.Fatalf("got %v, want a located invalid native symbol error", err)
+			}
+		})
+	}
+}
+
 func TestBitVectorSyntaxAndVariadicConcat(t *testing.T) {
 	const filename = "test_vectors/bitvector_syntax.ivy"
 	source, err := os.ReadFile(filename)
