@@ -517,3 +517,9 @@ The AIG encoder now reads decimal numerals at arbitrary precision, takes the dec
 **Fixed.** With `x` initialized to `18446744073709551617`, the checker proved that it equaled `18446744073709551616`. Both operands have their high bit set. Computing the size of the bit-vector domain overflowed, and equality took the branch that groups unused enumeration encodings together. Python ABC reported the unequal values.
 
 The AIG encoder now compares bit-vectors bit for bit. Only enumerations and ranges need the special treatment of unused encodings. `TestMCComparesAllBitsOfWideWords` checks both the unequal and equal cases through ABC.
+
+## ABC counterexamples lost high bits when displaying word values
+
+**Fixed.** A 64-bit all-ones latch appeared as `-1` and a 65-bit latch containing `18446744073709551617` appeared as `1`. The trace decoder accumulated the bits in a signed machine integer. Python reported the full unsigned value.
+
+Wide bit-vector traces now decode into an arbitrary-precision integer. Small words retain the existing fast path. `TestAigerTraceKeepsWideBitVectorValues` checks the decimals returned by the latch-state decoder.

@@ -1,7 +1,9 @@
 package goivy
 
 import (
+	"fmt"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -59,6 +61,21 @@ func TestDecodeValBoolean(t *testing.T) {
 	val = enc.DecodeVal([]Expr{falseExpr}, sym)
 	if !isFalseNode(val) {
 		t.Error("expected false for boolean bit '0'")
+	}
+}
+
+func TestAigerTraceKeepsWideBitVectorValues(t *testing.T) {
+	for _, tc := range []struct{ bits, decimal string }{
+		{strings.Repeat("1", 64), "18446744073709551615"},
+		{"1" + strings.Repeat("0", 63) + "1", "18446744073709551617"},
+	} {
+		word := &UninterpretedSort{Name: "word"}
+		sym := NewConst("x", word)
+		enc := NewEncoder(nil, []*Const{sym}, nil, map[string]interface{}{"word": fmt.Sprintf("bv[%d]", len(tc.bits))})
+		state := enc.GetEncoderState(tc.bits)
+		if got, ok := state[Key(sym)].(*Const); !ok || got.Name != tc.decimal {
+			t.Errorf("%d-bit trace value=%v, want %s", len(tc.bits), got, tc.decimal)
+		}
 	}
 }
 

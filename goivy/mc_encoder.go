@@ -706,8 +706,16 @@ func (e *Encoder) DecodeVal(bits []Expr, v *Const) Expr {
 		return NewConst(strconv.Itoa(num), v.CSort)
 	case *Theory:
 		if s.Kind == BitVectorKind {
-			num := binDecBool(bits)
-			return NewConst(strconv.Itoa(num), v.CSort)
+			if len(bits) < strconv.IntSize {
+				return NewConst(strconv.Itoa(binDecBool(bits)), v.CSort)
+			}
+			var num big.Int
+			for i, bit := range bits {
+				if isTrueNode(bit) {
+					num.SetBit(&num, len(bits)-1-i, 1)
+				}
+			}
+			return NewConst(num.String(), v.CSort)
 		}
 	}
 	if IsBooleanSort(v.CSort) {
