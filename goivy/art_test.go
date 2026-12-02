@@ -1255,6 +1255,43 @@ func TestArtCheckSafetyNoAssertions(t *testing.T) {
 	}
 }
 
+func TestArtCheckSafetyChecksActionAssertions(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		withStateAssertion, reachable bool
+	}{
+		{"action alone", false, true},
+		{"action and state assertion", true, true},
+		{"unreachable failure", false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ag := testGraph()
+			p := NewConst("p", Boolean)
+			step := NewSequence(NewAssertAction(p))
+			ag.Actions.Set("step", step)
+			if tc.withStateAssertion {
+				ag.Assertions = append(ag.Assertions, ag.Domain.Cfg.AstCfg.NewLabeledFormula(nil, True))
+			}
+			pre := testState(ag.Domain)
+			if !tc.reachable {
+				pre.Clauses = FormulaToClauses(p, nil)
+			}
+			ag.Add(pre, nil)
+			post, err := ag.Execute(false, step, pre, nil, "step")
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := ag.CheckSafety(true, post)
+			if result.Safe == tc.reachable || (result.Cex != nil) != tc.reachable {
+				t.Fatalf("reachable failure = %v, safety result = %+v", tc.reachable, result)
+			}
+			if !ag.CheckSafety(false, post).Safe {
+				t.Fatal("precondition checking was disabled")
+			}
+		})
+	}
+}
+
 func TestArtCheckSafetySatisfiedAssertion(t *testing.T) {
 	ag := testGraph()
 	// Add an assertion that is True.

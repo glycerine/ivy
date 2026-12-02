@@ -271,3 +271,9 @@ Trace reduction compares normalized decimal digits directly for ordering and equ
 **Fixed.** Asking for model facts or a diagram of an integer equation containing `0xfz` returned an empty result with no error. The browser reported a vacuous goal and backtracked. The diagram tactic claimed success without pushing a goal. A malformed implied constraint also disappeared during diagram generation.
 
 Model extraction now propagates translation errors and inconclusive solver results through the proof tactics and browser. `TestModelExtractionReportsTranslationErrors` checks the model, diagram, implied constraint, and tactic paths alongside a genuinely unsatisfiable control. `TestPDRDiagramReportsInvalidGoal` checks the browser outcome.
+
+## Local graph safety skipped failing action assertions
+
+**Fixed.** On an unconstrained predecessor, a graph action containing `assert p` was marked safe. Python returned a counterexample. Go returned early when there were no state assertions. Adding a trivial state assertion still left the bug visible because Go looked up the action body by its generic operation name and discarded the lookup error.
+
+Local safety now evaluates the recorded action on its predecessor, including when it is an anonymous action object. Evaluation errors reach the browser. `TestArtCheckSafetyChecksActionAssertions` checks both false-safe cases, a predecessor that implies `p`, and explicitly disabled precondition checking.

@@ -1594,6 +1594,9 @@ func (ui *AnalysisGraphUI) CheckLocalSafetyResult(nodeID int) NodeSafetyCheckRes
 		return NodeSafetyCheckResult{Safe: false, Message: err.Error()}
 	}
 	result := ui.AG.CheckSafety(true, state)
+	if result.Err != nil {
+		return NodeSafetyCheckResult{Message: result.Err.Error()}
+	}
 	if result.Safe {
 		return NodeSafetyCheckResult{Safe: true, Message: "Node is safe"}
 	}

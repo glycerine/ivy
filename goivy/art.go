@@ -240,8 +240,7 @@ func (c *Counterexample) String() string {
 }
 
 // -----------------------------------------------------------------------
-// SafetyResult represents the result of a safety check. It is either
-// safe (nil Counterexample) or a Counterexample.
+// SafetyResult distinguishes a proof, a counterexample, and a check error.
 // -----------------------------------------------------------------------
 
 // SafetyResult wraps the outcome of a safety or BMC check.
@@ -249,6 +248,7 @@ type SafetyResult struct {
 	Safe bool
 	Cex  *Counterexample
 	Art  *AnalysisGraph // for BMC results
+	Err  error
 }
 
 // -----------------------------------------------------------------------
@@ -1442,7 +1442,7 @@ func (ag *AnalysisGraph) BMC(state *State, errorCond Expr, otherArt *AnalysisGra
 // IvyActionFailedError.
 // Python ivy_art.py:372-383.
 func (ag *AnalysisGraph) CheckSafety(checkPrecond bool, state *State) *SafetyResult {
-	if len(ag.Assertions) == 0 {
+	if len(ag.Assertions) == 0 && state.Prov == nil {
 		return &SafetyResult{Safe: true}
 	}
 
@@ -1460,42 +1460,28 @@ func (ag *AnalysisGraph) CheckSafety(checkPrecond bool, state *State) *SafetyRes
 		}
 	}
 
-	// Python: if hasattr(state,'expr') and state.expr != None:
-	//   with AC(self, no_add=True): eval_state(state.expr)
-	//   except IvyActionFailedError as err: return Counterexample(...)
-	if state.Prov != nil {
-		if aa, ok := state.Prov.(*ActionApp); ok {
-			ac := NewAC(ag, true)
-			_ = ac
-			// Construct an ast.Node from the ActionApp for eval_state
-			var actionName string
-			switch rep := aa.Rep.(type) {
-			case string:
-				actionName = rep
-			case ActionsAction:
-				actionName = rep.Name()
-			}
-			if actionName != "" && len(aa.Args) > 0 {
-				interpPre := ArtToInterpState(aa.Args[0])
-				exprNode := InterpActionApp(ag.Domain.Cfg.AstCfg, actionName, WrapState(interpPre))
-				_, err := EvalState(checkPrecond, exprNode, ag.Domain)
-				if err != nil {
-					if afe, ok := err.(*IvyActionFailedError); ok {
-						errState := InterpToArtState(afe.ErrorState)
-						var predState *State
-						if afe.State != nil {
-							predState = InterpToArtState(afe.State)
-						}
-						return &SafetyResult{Safe: false, Cex: &Counterexample{
-							Clauses: errState.Clauses,
-							State:   predState,
-							Conc:    afe.Conc,
-							Msg:     afe.Error(),
-						}}
-					}
-				}
-			}
+	// Python re-evaluates the edge on its predecessor with adding disabled.
+	// An edge can contain an action object, including an anonymous choice.
+	var err error
+	if expr, ok := interpState.Expr.(*Atom); ok && len(expr.Terms) == 1 {
+		action := stateActionForUpdate(state)
+		if action == nil {
+			return &SafetyResult{Err: fmt.Errorf("cannot resolve graph action %q", expr.Rep)}
 		}
+		_, err = ApplyAction(checkPrecond, expr, expr.Rep, action, UnwrapState(expr.Terms[0]))
+	} else if interpState.Expr != nil {
+		_, err = EvalState(checkPrecond, interpState.Expr, ag.Domain)
+	}
+	if afe, ok := err.(*IvyActionFailedError); ok {
+		return &SafetyResult{Cex: &Counterexample{
+			Clauses: afe.ErrorState.Clauses,
+			State:   InterpToArtState(afe.State),
+			Conc:    afe.Conc,
+			Msg:     afe.Error(),
+		}}
+	}
+	if err != nil {
+		return &SafetyResult{Err: err}
 	}
 
 	return &SafetyResult{Safe: true}
