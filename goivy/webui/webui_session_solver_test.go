@@ -43,6 +43,18 @@ func TestRunCheckWithOptionsHonorsCancelledContext(t *testing.T) {
 	}
 }
 
+func TestBoundedRunCheckReportsInitializeError(t *testing.T) {
+	s := NewSession(goivy.NewConfig(), "bounded-init")
+	mod := goivy.New()
+	mod.Actions.Set("initialize", goivy.NewAssertAction(goivy.False))
+	mod.LabeledConjs = []*goivy.LabeledFormula{{Formula: goivy.True}}
+	s.CompiledModule = mod
+	result := s.RunCheckWithOptions("bounded", CheckOptions{Bound: 1})
+	if result.Result != "error" || !strings.Contains(result.Message, "initialize action failed") {
+		t.Fatalf("BMC with a failing initializer returned %q: %s", result.Result, result.Message)
+	}
+}
+
 // --- Step 0: AG initialization ---
 
 func TestSolverARGInitialized(t *testing.T) {

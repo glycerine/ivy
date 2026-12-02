@@ -59,3 +59,9 @@ Isolates now report a selected export to their enclosing checks. `TestCheckSelec
 **Fixed.** After a failed Ivy 1.6 property, checking `property true` in Ivy 1.7 with the same configuration returned `failed checks: 1`. Another failing property in Ivy 1.8 reported two failures. Each input contained only one property.
 
 The common checker entry point now resets the failure count for each file. `TestCheckCountsFailuresPerInput` alternates valid and invalid properties across all three language versions using one configuration.
+
+## Bounded checking reported success after initialization failed
+
+**Fixed.** With `export action initialize = { assert false }`, a true invariant, and `attribute method = bmc[2]`, the native checker printed `BOUNDED` and `OK` and exited successfully. Python Ivy stopped at the failed initializer. The web checker also labeled a BMC initialization error `pass`. BMC returned a diagnostic string, and both callers interpreted the absence of a counterexample trace as success.
+
+BMC now returns the execution error to both callers. `TestCheckBMCRejectsFailedInitialize` checks the underlying action failure, and `TestBoundedRunCheckReportsInitializeError` checks the browser verdict. The rebuilt CLI exits with status 1 on the failing input and still accepts the bounded-check fixture.

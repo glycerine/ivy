@@ -5413,6 +5413,7 @@ func (s *Session) runCheckWithContext(ctx context.Context, mode string, options 
 				}
 			}()
 			bmcResult = goivy.BMCCheckIsolate(bmcCfg)
+			bmcErr = bmcResult.Error
 		}()
 		if bmcErr != nil {
 			return &WebUICheckResult{Z3Contacted: true, Result: "error", Message: bmcErr.Error()}

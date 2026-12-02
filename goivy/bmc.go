@@ -18,12 +18,18 @@ const bmcCheckPrecondFalse = false
 type BMCResult struct {
 	// Found is true if a counterexample was found.
 	Found bool
+	// Error describes a check that could not be completed.
+	Error error
 	// Depth is the depth at which the counterexample was found (-1 if not found).
 	Depth int
 	// Trace is the counterexample trace (nil if not found).
 	Trace *TraceBase
 	// Message describes the result.
 	Message string
+}
+
+func bmcErrorResult(err error) *BMCResult {
+	return &BMCResult{Error: err, Depth: -1, Message: err.Error()}
 }
 
 // Config holds the configuration for a BMC run.
@@ -65,11 +71,11 @@ func (c *BMCConfig) log(format string, args ...interface{}) {
 // This corresponds to ivy_bmc.check_isolate.
 func BMCCheckIsolate(cfg *BMCConfig) *BMCResult {
 	if cfg == nil {
-		return &BMCResult{Message: "nil config"}
+		return bmcErrorResult(fmt.Errorf("nil config"))
 	}
 	mod := cfg.Module
 	if mod == nil {
-		return &BMCResult{Message: "nil module"}
+		return bmcErrorResult(fmt.Errorf("nil module"))
 	}
 	nSteps := cfg.NSteps
 
@@ -116,10 +122,7 @@ func BMCCheckIsolate(cfg *BMCConfig) *BMCResult {
 			var err error
 			post, err = ag.Execute(bmcCheckPrecondTrue, act, post, nil, "initialize")
 			if err != nil {
-				return &BMCResult{
-					Found:   false,
-					Message: fmt.Sprintf("initialize action failed: %v", err),
-				}
+				return bmcErrorResult(fmt.Errorf("initialize action failed: %w", err))
 			}
 		}
 	}
@@ -144,10 +147,7 @@ func BMCCheckIsolate(cfg *BMCConfig) *BMCResult {
 		// Execute one step.
 		stepPost, err := ag.Execute(bmcCheckPrecondFalse, stepAction, nil, nil, "")
 		if err != nil {
-			return &BMCResult{
-				Found:   false,
-				Message: fmt.Sprintf("step execution failed at depth %d: %v", n, err),
-			}
+			return bmcErrorResult(fmt.Errorf("step execution failed at depth %d: %w", n, err))
 		}
 		post = stepPost
 

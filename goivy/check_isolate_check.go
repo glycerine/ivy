@@ -1303,7 +1303,10 @@ func CheckModule(mod *Module) error {
 					cfg.NUnroll = &nu
 				}
 				res := BMCCheckIsolate(cfg)
-				if res != nil && res.Found {
+				if res.Error != nil {
+					return res.Error
+				}
+				if res.Found {
 					return fmt.Errorf("%s", res.Message)
 				}
 				return nil

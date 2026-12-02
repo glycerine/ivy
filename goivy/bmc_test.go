@@ -2,6 +2,7 @@ package goivy
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -73,21 +74,30 @@ func TestConfigLogNil(t *testing.T) {
 
 // --- CheckIsolate tests ---
 
+func TestCheckBMCRejectsFailedInitialize(t *testing.T) {
+	const source = "#lang ivy1.7\nexport action initialize = { assert false }\ninvariant true\nattribute method = bmc[2]\n"
+	err := StartSourceWithConfig("initialize.ivy", source, NewConfig())
+	var failed *IvyActionFailedError
+	if !errors.As(err, &failed) || failed.ActionName != "initialize" {
+		t.Fatalf("BMC with a failing initializer returned %v", err)
+	}
+}
+
 func TestCheckIsolateNilConfig(t *testing.T) {
 	result := BMCCheckIsolate(nil)
 	if result == nil {
 		t.Fatal("expected non-nil result")
 	}
-	if result.Found {
-		t.Error("should not find counterexample with nil config")
+	if result.Found || result.Error == nil || result.Depth != -1 {
+		t.Errorf("expected BMC error with nil config, got %+v", result)
 	}
 }
 
 func TestCheckIsolateNilModule(t *testing.T) {
 	cfg := &BMCConfig{NSteps: 1}
 	result := BMCCheckIsolate(cfg)
-	if result.Found {
-		t.Error("should not find counterexample with nil module")
+	if result.Found || result.Error == nil || result.Depth != -1 {
+		t.Errorf("expected BMC error with nil module, got %+v", result)
 	}
 	if !strings.Contains(result.Message, "nil module") {
 		t.Errorf("expected 'nil module' message, got %q", result.Message)
