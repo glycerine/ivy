@@ -111,6 +111,7 @@ func symbolsIluAstNodeArgsRec(nodes []Node, yield func(Expr) bool) bool {
 }
 
 func symbolsIluAstNodeRec(node Node, yield func(Expr) bool) bool {
+	node = unwrapCompiledNode(node)
 	if node == nil {
 		return true
 	}

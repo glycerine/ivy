@@ -5,6 +5,7 @@ package goivy
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/glycerine/ivy/goivy/xtracer"
 )
@@ -442,19 +443,17 @@ func RemoveUnusedDefinitionsGoal(cfg *AstConfig, goal *LabeledFormula, concFmlas
 
 	// Build initial symbol set from concFmlas.
 	// Python: syms = lu.used_symbols_asts(fmlas)
-	usedSyms := make(map[NodeKey]Expr)
+	usedSyms := make(map[NodeKey]bool)
+	markUsed := func(sym Expr) bool {
+		usedSyms[Key(sym)] = true
+		return true
+	}
 	for _, f := range concFmlas {
-		for k, v := range UsedSymbolsAST(f).All() {
-			usedSyms[k] = v
-		}
+		symbolsIluAstRec(f, markUsed)
 	}
 
-	reversed := make([]Node, len(prems))
-	for i, p := range prems {
-		reversed[len(prems)-1-i] = p
-	}
-	var newPrems []Node
-	for _, x := range reversed {
+	newPrems := make([]Node, 0, len(prems))
+	for _, x := range slices.Backward(prems) {
 		// Case 1: property definitions (Python: goal_is_property(x) and x.definition)
 		if lf, ok := x.(*LabeledFormula); ok && GoalIsProperty(lf) && lf.IsDefinition {
 			if fExpr, ok := lf.Formula.(Expr); ok {
@@ -465,7 +464,7 @@ func RemoveUnusedDefinitionsGoal(cfg *AstConfig, goal *LabeledFormula, concFmlas
 					if argExpr, ok := dfArgs[0].(Expr); ok {
 						sym := IvyNodeRep(argExpr)
 						if sym != nil {
-							if _, used := usedSyms[Key(sym)]; !used {
+							if !usedSyms[Key(sym)] {
 								continue
 							}
 						}
@@ -475,21 +474,14 @@ func RemoveUnusedDefinitionsGoal(cfg *AstConfig, goal *LabeledFormula, concFmlas
 		} else if GoalIsDefn(x) {
 			// Case 2: ConstantDecl/UninterpretedSort (existing logic)
 			sym := GoalDefines(x)
-			if sym == nil {
-				newPrems = append([]Node{x}, newPrems...)
-				continue
-			}
-			if _, used := usedSyms[Key(sym)]; !used {
+			if sym != nil && !usedSyms[Key(sym)] {
 				continue
 			}
 		}
-		if n, ok := x.(Expr); ok {
-			for k, v := range UsedSymbolsAST(n).All() {
-				usedSyms[k] = v
-			}
-		}
-		newPrems = append([]Node{x}, newPrems...)
+		symbolsIluAstNodeRec(x, markUsed)
+		newPrems = append(newPrems, x)
 	}
+	slices.Reverse(newPrems)
 	return CloneGoal(cfg, goal, newPrems, conc)
 }
 

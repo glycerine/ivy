@@ -17,3 +17,9 @@ Structural substitution now visits the function under the same substitution as i
 **Fixed.** A premise about `globally[left](p)` discharged a goal about `globally[right](p)`. The same error affected `eventually` and allowed `first` to match `next`. Both the trivial-goal check and the conclusion-matching check accepted these pairs. Python Ivy’s `logic_util.equal_mod_alpha` returns false for temporal operators.
 
 Alpha comparison now uses child-by-child comparison only for the logical connectives and definition nodes that support it. All three cases in `TestProofGoalDoesNotDischargeTemporalConclusionsByShape` failed before the change and pass with it.
+
+## Definition pruning discarded declarations used by retained premises
+
+**Fixed.** When a goal used `derived` and a premise defined `derived = base`, pruning retained the definition and discarded the declaration of `base`. An ordinary property premise referring to `base` had the same problem. Python Ivy’s `remove_unused_definitions_goal` retains the declaration in its original position.
+
+Pruning now collects symbols from every retained premise, including compiled formulas, before examining earlier declarations. The backward scan restores premise order with a single reversal. `TestRemoveUnusedDefinitionsKeepsPremiseDependencies` verifies that the required declaration survives and an unrelated one is removed.

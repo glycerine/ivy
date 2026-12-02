@@ -454,6 +454,33 @@ func TestProofGoalDoesNotDischargeTemporalConclusionsByShape(t *testing.T) {
 	}
 }
 
+func TestRemoveUnusedDefinitionsKeepsPremiseDependencies(t *testing.T) {
+	cfg := NewAstConfig()
+	base, derived := NewConst("base", Boolean), NewConst("derived", Boolean)
+	baseDecl := cfg.NewConstantDecl(base)
+	unused := cfg.NewConstantDecl(NewConst("unused", Boolean))
+	def := cfg.NewLabeledFormula(cfg.NewAtom("d"), NewDefinition(derived, base))
+	def.IsDefinition = true
+	for _, tc := range []struct {
+		name       string
+		prem       Node
+		conclusion Expr
+	}{
+		{"definition", def, derived},
+		{"property", cfg.NewLabeledFormula(cfg.NewAtom("p"), base), True},
+		{"compiled property", cfg.NewCompiledNode(cfg.NewLabeledFormula(cfg.NewAtom("p"), base)), True},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			goal := cfg.NewLabeledFormula(cfg.NewAtom("g"), cfg.NewSchemaBody(unused, baseDecl, tc.prem, tc.conclusion))
+			got := RemoveUnusedDefinitionsGoal(cfg, goal, []Expr{tc.conclusion})
+			prems := GoalPrems(got)
+			if len(prems) != 2 || prems[0] != baseDecl || prems[1] != tc.prem {
+				t.Fatalf("retained premises = %v; want base declaration followed by %s", prems, tc.prem)
+			}
+		})
+	}
+}
+
 // --- Fuzz ---
 
 func FuzzGoalIsDefn(f *testing.F) {
