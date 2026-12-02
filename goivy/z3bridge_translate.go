@@ -1225,7 +1225,7 @@ func (t *Translator) translateVarOrConst(name string, sort Sort) (smt.Z3Expr, er
 	//xtracer.Trace("ivy_solver.py:287 symbol_to_z3() ENTER name=%s sort=%s", name, sort)
 	// Check for numeral with special handling (range sort clamping).
 	// Python term_to_z3 lines 439-440: if term.is_numeral(): res = numeral_to_z3(term.rep)
-	if z3bridgeIsNumeralName(name) {
+	if IsNumeralName(name) {
 		result, err := t.Numeral(name, sort)
 		if err != nil {
 			return smt.Z3Expr{}, err
@@ -1747,10 +1747,4 @@ func ParseArraySortName(name string) (dom, rng string, ok bool) {
 	}
 	rng = rest[1 : len(rest)-1]
 	return dom, rng, true
-}
-
-// isNumeralName returns true if name starts with a digit.
-// Matches Python's ivy_logic.is_numeral check for symbol names.
-func z3bridgeIsNumeralName(s string) bool {
-	return len(s) > 0 && s[0] >= '0' && s[0] <= '9'
 }

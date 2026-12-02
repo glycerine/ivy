@@ -3361,6 +3361,31 @@ func TestCheckerReportsMalformedNativeNumerals(t *testing.T) {
 	}
 }
 
+func TestCheckerInterpretsQuotedLiteralsInTheirSort(t *testing.T) {
+	for _, tc := range []struct {
+		native, property string
+		valid            bool
+	}{
+		{"strlit", `("cat":t) ~= ("dog":t)`, true},
+		{"strlit", `("cat":t) = ("dog":t)`, false},
+		{"int", `("0":t) = (0:t)`, true},
+		{"bv[8]", `("0xff":t) = (255:t)`, true},
+		{"", `("cat":t) ~= ("dog":t)`, false},
+	} {
+		src := "#lang ivy1.7\ntype t\n"
+		if tc.native != "" {
+			src += "interpret t -> " + tc.native + "\n"
+		}
+		err := StartSourceWithConfig("quoted.ivy", src+"property "+tc.property+"\n", NewConfig())
+		if tc.valid && err != nil {
+			t.Errorf("%s over %q: %v", tc.property, tc.native, err)
+		}
+		if !tc.valid && (err == nil || !strings.Contains(err.Error(), "failed checks: 1")) {
+			t.Errorf("%s over %q: got %v, want a failed property", tc.property, tc.native, err)
+		}
+	}
+}
+
 func TestCheckWideNativeNumerals(t *testing.T) {
 	const declarations = "#lang ivy1.7\ntype word\ninterpret word -> bv[128]\n" +
 		"type number\ninterpret number -> int\ntype fraction\ninterpret fraction -> real\n"

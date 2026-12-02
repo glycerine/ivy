@@ -211,3 +211,9 @@ Each translator now binds native lookup to its own cache and context. Binary int
 **Fixed.** Over the range from 9223372036854775808 through 9223372036854775811, Go proved that adding the minimum to itself yielded 9223372036854775807. It also proved that a value below the minimum existed. Range arithmetic truncated the bounds to signed 64-bit values, and quantifiers discarded bounds that failed conversion. For a parameterized upper bound such as `{0..hi}`, arithmetic substituted zero for `hi`.
 
 Arithmetic, literals, and quantifier guards now use the exact integer limits and preserve the compiled expression for a symbolic maximum. An invalid bound stops checking even when it occurs only in an implicit type constraint. `TestCheckerUsesDeclaredRangeBounds` covers wide, hexadecimal, quoted, symbolic, and malformed bounds with both successful and failing properties.
+
+## Quoted literals lost their native values
+
+**Fixed.** Go failed to prove that `"cat"` and `"dog"` differ in a `strlit` sort, or that `"0"` equals zero in an integer sort. Term translation recognized only names starting with a digit and sent quoted literals to the solver as unconstrained constants.
+
+Term translation now uses the same literal classifier as the Ivy logic layer. `TestCheckerInterpretsQuotedLiteralsInTheirSort` checks strings, integers, bit vectors, and an uninterpreted sort in which the two names can denote the same value. Both native backends and the WebAssembly checker distinguish the concrete strings.
