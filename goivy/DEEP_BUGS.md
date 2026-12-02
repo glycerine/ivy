@@ -469,3 +469,9 @@ Both browser entry points now compile the condition against the graph's module a
 **Fixed.** Starting a history with a defined predicate flattened its definition into an ordinary formula and lost the trace annotation. The same conversion silently accepted a transition or a possible action failure as an initial state. Python's history constructor retains the original clauses and checks both parts of its pure-state requirement.
 
 Interpreter histories now use the state value directly. The history constructor checks for a failure condition and the state conversion only allocates defaults for omitted clauses. `TestInterpreterHistoryKeepsInitialClauses` and `TestInterpreterHistoryRequiresPureInitialState` exercise the preserved data and both invalid inputs.
+
+## A negative BMC bound produced a spurious counterexample
+
+**Fixed.** A graph started in `p`, took a step that changed nothing, and had an abstract final state of `true`. BMC reported `~p` reachable with bound -1. It checked only the final state, then copied the entire path into the counterexample.
+
+History construction now follows predecessors until the bound reaches zero, matching Python and the graph's path-copying code. `TestGraphBMCNegativeBoundFollowsPredecessors` checks the negative and unbounded cases against the intentionally different zero-step result.

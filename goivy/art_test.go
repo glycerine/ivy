@@ -1561,6 +1561,30 @@ func TestArtGetHistoryBounded(t *testing.T) {
 	}
 }
 
+func TestGraphBMCNegativeBoundFollowsPredecessors(t *testing.T) {
+	ag := testGraph()
+	registerAction(ag, "skip")
+	p := NewConst("p", Boolean)
+	initial := NewState(ag.Domain, FormulaToClauses(p, nil))
+	ag.Add(initial, nil)
+	end := NewState(ag.Domain, TrueClauses(nil))
+	end.Update = NullUpdate()
+	ag.Add(end, NewActionApp("skip", initial))
+	negative, zero := -1, 0
+	for _, tc := range []struct {
+		name     string
+		bound    *int
+		possible bool
+	}{{"unbounded", nil, false}, {"negative", &negative, false}, {"zero", &zero, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			trace := ag.BMC(end, &LogicNot{Body: p}, nil, tc.bound)
+			if (trace != nil) != tc.possible {
+				t.Errorf("BMC reachable=%t, want %t", trace != nil, tc.possible)
+			}
+		})
+	}
+}
+
 // Verify that unused imports are used.
 var _ = NullUpdate
 

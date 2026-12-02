@@ -1305,10 +1305,10 @@ func (ag *AnalysisGraph) UncoveredStates() []*State {
 }
 
 // GetHistory returns a History for bounded model checking, tracing back
-// from state through its predecessors for at most bound steps.
+// from state through its predecessors. Nil and negative bounds include the full path.
 func (ag *AnalysisGraph) GetHistory(state *State, bound *int) *History {
 	// Base case: no predecessor or bound exhausted.
-	if state.Pred == nil || (bound != nil && *bound <= 0) {
+	if state.Pred == nil || (bound != nil && *bound == 0) {
 		// Use the state's clauses as the initial pure state.
 		// Python: new_history(state) stores state.value (Clauses) directly.
 		clauses := state.Clauses
