@@ -161,3 +161,9 @@ Refinement now replaces changed entries and their overload lists in the current 
 **Fixed.** Go accepted `interpret f -> bfe[0][1]` and `interpret f -> bvadd`, which the native lookup tables could not execute. It also rejected the recognized array operators `arrsel` and `arrupd`. Python validates explicit interpretations against its native relation and function names.
 
 The compiler now recognizes the same operator names. `TestCompileExplicitNativeOperators` checks seven declarations, including the source location for each rejection. Ordinary bit-field expressions still use the separate built-in expression path.
+
+## Native arrays rejected named index and value sorts
+
+**Fixed.** Go rejected `interpret mem -> arr[idx][val]` when `idx` and `val` were declared bit-vector types. It parsed the two sort names as integer parameters, so checking stopped before the array operations reached Z3.
+
+Native sort recognition now uses the array sort parser. `TestCheckNamedNativeArraySorts` checks a read after a write and a read from an unconstrained array. Go and Python prove the first property and find a counterexample to the second.

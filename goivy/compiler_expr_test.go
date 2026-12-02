@@ -31,6 +31,34 @@ func TestCompileExplicitNativeOperators(t *testing.T) {
 	}
 }
 
+func TestCheckNamedNativeArraySorts(t *testing.T) {
+	const declarations = `#lang ivy1.7
+type idx
+interpret idx -> bv[2]
+type val
+interpret val -> bv[4]
+type mem
+interpret mem -> arr[idx][val]
+function arrsel(A:mem,I:idx):val
+function arrupd(A:mem,I:idx,V:val):mem
+individual a:mem
+individual i:idx
+individual v:val
+property [claim] `
+	for _, tc := range []struct {
+		property string
+		valid    bool
+	}{{"arrsel(arrupd(a,i,v),i) = v", true}, {"arrsel(a,i) = v", false}} {
+		err := StartSourceWithConfig("array.ivy", declarations+tc.property+"\n", NewConfig())
+		if tc.valid && err != nil {
+			t.Errorf("%s: %v", tc.property, err)
+		}
+		if !tc.valid && (err == nil || !strings.Contains(err.Error(), "failed checks: 1")) {
+			t.Errorf("%s: got %v, want a failed property", tc.property, err)
+		}
+	}
+}
+
 func TestBitVectorSyntaxAndVariadicConcat(t *testing.T) {
 	const filename = "test_vectors/bitvector_syntax.ivy"
 	source, err := os.ReadFile(filename)

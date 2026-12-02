@@ -310,9 +310,12 @@ func IsSolverSort(name string) bool {
 		"Int", "Bool", "Real", "String": // Z3 capitalized forms
 		return true
 	}
+	if _, _, ok := ParseArraySortName(name); ok {
+		return true
+	}
 	if base, _, ok := parseIntParamsNoTrace(name); ok {
 		switch base {
-		case "bv", "strbv", "intbv", "arr", "array":
+		case "bv", "strbv", "intbv", "array":
 			return true
 		}
 	}
