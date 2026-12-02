@@ -118,35 +118,28 @@ func (tc *TacticsContext) BackgroundTheoryClauses() *Clauses {
 // the negation of the goal formula.
 // Corresponds to Python tactics_api.py:refuted_goal (lines 336-341).
 func (tc *TacticsContext) RefutedGoal(goal *ProofGoal) bool {
+	refuted, _ := tc.refutedGoal(goal)
+	return refuted
+}
+
+func (tc *TacticsContext) refutedGoal(goal *ProofGoal) (bool, error) {
 	if goal == nil || goal.Formula == nil {
-		return false
+		return false, nil
 	}
 	// Quick check: formula is False (empty Or)
 	if or, ok := goal.Formula.(*LogicOr); ok && len(or.Terms) == 0 {
-		return true
+		return true, nil
 	}
 	node, ok := goal.Node.(*State)
 	if !ok || node == nil || node.Clauses == nil {
-		return false
+		return false, nil
 	}
+	return tc.stateExcludes(node, proofGoalClauses(goal.Formula))
+}
 
-	// Python: axioms = _ivy_interp.background_theory()
-	axioms := tc.BackgroundTheoryClauses()
-
-	// Python: premise = (and_clauses(axioms, goal.node.clauses)).to_formula()
-	combined := AndClausesTyped(axioms, node.Clauses)
-	premise := combined.ToFormula()
-
-	// Python: f = LogicNot(goal.formula.to_formula())
-	negGoal := &LogicNot{Body: goal.Formula}
-
-	// Python: return z3_implies(premise, f)
-	slv := NewSolver(tc.Mod, tc.modSolverOpts())
-	result, err := slv.Z3Implies(premise, negGoal, false)
-	if err != nil {
-		return false
-	}
-	return result
+// A reachability goal needs a single satisfying assignment to its free variables.
+func proofGoalClauses(formula Expr) *Clauses {
+	return FormulaToClauses(IvyExists(FreeVariablesList(formula), formula), nil)
 }
 
 // ForwardImage computes the forward image of clauses through an action.
@@ -242,7 +235,7 @@ func (tc *TacticsContext) GetDiagramWithError(goal *ProofGoal, weaken bool) (*Pr
 	axioms := tc.BackgroundTheoryClauses()
 
 	// Python: and_clauses(goal.node.clauses, goal.formula)
-	goalClauses := FormulaToClauses(goal.Formula, nil)
+	goalClauses := proofGoalClauses(goal.Formula)
 	combined := AndClausesTyped(node.Clauses, goalClauses)
 
 	// Python: is_skolem
@@ -302,7 +295,7 @@ func (tc *TacticsContext) RefineOrReverse(goal *ProofGoal) (bool, interface{}) {
 
 	// Python: x = ivy_transrel.forward_interpolant(
 	//     pred.clauses, action.update(...), goal.formula, axioms, None)
-	goalClauses := FormulaToClauses(goal.Formula, nil)
+	goalClauses := proofGoalClauses(goal.Formula)
 	theory := AndClausesTyped(ForwardImage(pred.Clauses, axioms, update), axioms)
 	solver := NewSolver(tc.Mod, tc.modSolverOpts())
 	defer solver.Close()
@@ -439,11 +432,11 @@ type RemoveIfRefuted struct {
 func (t *RemoveIfRefuted) Name() string { return "RemoveIfRefuted" }
 
 func (t *RemoveIfRefuted) Apply(goal *ProofGoal) (bool, error) {
-	if t.TC.RefutedGoal(goal) {
+	refuted, err := t.TC.refutedGoal(goal)
+	if refuted {
 		t.TC.RemoveGoal(goal)
-		return true, nil
 	}
-	return false, nil
+	return refuted, err
 }
 
 // RemoveGoalTactic removes a goal unconditionally.
@@ -481,10 +474,15 @@ func (t *RefineOrReverseTactic) Apply(goal *ProofGoal) (bool, error) {
 		}
 		// Python: walk g = g.parent removing refuted goals
 		if t.AutoRemove {
-			g := goal
-			for g != nil && t.TC.RefutedGoal(g) {
-				t.TC.RemoveGoal(g)
-				g = g.Parent
+			remove := RemoveIfRefuted{TC: t.TC}
+			for g := goal; g != nil; g = g.Parent {
+				removed, err := remove.Apply(g)
+				if err != nil {
+					return false, err
+				}
+				if !removed {
+					break
+				}
 			}
 		}
 		return true, nil
@@ -512,27 +510,29 @@ var ErrUPDRCounterexample = errors.New("UPDR: no invariant found")
 
 // CheckUPDRInitialState discharges the base case before any action or frame coverage.
 func (tc *TacticsContext) CheckUPDRInitialState(initial *State, bad *Clauses) error {
-	initialClauses := initial.Clauses
-	if initialClauses == nil {
-		initialClauses = TrueClauses(nil)
+	excluded, err := tc.stateExcludes(initial, bad)
+	if err == nil && !excluded {
+		return fmt.Errorf("%w (counterexample in initial state)", ErrUPDRCounterexample)
 	}
-	query := AndClausesTyped(initialClauses, tc.BackgroundTheoryClauses(), bad)
+	return err
+}
+
+func (tc *TacticsContext) stateExcludes(state *State, bad *Clauses) (bool, error) {
+	clauses := state.Clauses
+	if clauses == nil {
+		clauses = TrueClauses(nil)
+	}
+	query := AndClausesTyped(clauses, tc.BackgroundTheoryClauses(), bad)
 	solver := NewSolver(tc.Mod, tc.modSolverOpts())
 	defer solver.Close()
 	constraint, err := solver.ClausesToZ3(query)
 	if err != nil {
-		return err
+		return false, err
 	}
 	zs := solver.newZ3Solver()
 	zs.Assert(constraint)
 	result, err := solver.decideZ3(zs)
-	if err != nil {
-		return err
-	}
-	if result == smt.Sat {
-		return fmt.Errorf("%w (counterexample in initial state)", ErrUPDRCounterexample)
-	}
-	return nil
+	return result == smt.Unsat && err == nil, err
 }
 
 func proofGoalNodeClausesKey(goal *ProofGoal) string {
@@ -579,7 +579,7 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 		return false, fmt.Errorf("UPDR: no goal formula")
 	}
 	initFrame := t.TC.AG.States[0]
-	if err := t.TC.CheckUPDRInitialState(initFrame, FormulaToClauses(badStates, nil)); err != nil {
+	if err := t.TC.CheckUPDRInitialState(initFrame, proofGoalClauses(badStates)); err != nil {
 		return false, err
 	}
 
@@ -648,7 +648,11 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 			}
 
 			// Python: if remove_if_refuted(current_goal): continue
-			if t.TC.RefutedGoal(currentGoal) {
+			refuted, err := t.TC.refutedGoal(currentGoal)
+			if err != nil {
+				return false, err
+			}
+			if refuted {
 				t.TC.RemoveGoal(currentGoal)
 				continue
 			}
@@ -670,7 +674,7 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 				return false, err
 			}
 			if dgGoal == nil {
-				break
+				return false, fmt.Errorf("UPDR: no diagram for satisfiable goal at %s", proofGoalNodeLabel(currentGoal))
 			}
 			t.TC.PushGoal(dgGoal)
 

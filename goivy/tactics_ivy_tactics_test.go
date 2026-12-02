@@ -725,6 +725,33 @@ func TestRefutedGoalNilGoal(t *testing.T) {
 	}
 }
 
+func TestRefutedGoalUsesIntegerInterpretation(t *testing.T) {
+	num := &UninterpretedSort{Name: "num"}
+	sig := NewSig()
+	sig.Sorts.Set("num", num)
+	sig.Interp.Set("num", "int")
+	mod := NewWithSig(sig)
+	tc := NewTacticsContext(nil, mod)
+	node := NewState(mod, TrueClauses(nil))
+	zero, one := NewConst("0", num), NewConst("1", num)
+	if !tc.RefutedGoal(GoalAtArgNode(&Eq{T1: zero, T2: one}, node)) {
+		t.Error("0 = 1 should be refuted in the integer interpretation")
+	}
+	x, err := NewVariable("X", num)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tc.RefutedGoal(GoalAtArgNode(&Eq{T1: zero, T2: x}, node)) {
+		t.Error("X = 0 has a satisfying assignment")
+	}
+	invalid := GoalAtArgNode(&Eq{T1: NewConst("0xfz", num), T2: one}, node)
+	tc.PushGoal(invalid)
+	remove := RemoveIfRefuted{TC: tc}
+	if removed, err := remove.Apply(invalid); removed || err == nil || tc.TopGoal() != invalid {
+		t.Fatalf("invalid goal: removed=%t, error=%v, top=%v", removed, err, tc.TopGoal())
+	}
+}
+
 func TestRefutedGoalFalseFormula(t *testing.T) {
 	tc := NewTacticsContext(nil, New())
 	// Empty Or is False

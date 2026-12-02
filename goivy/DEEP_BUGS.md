@@ -421,3 +421,9 @@ UPDR now identifies a counterexample with a distinct Go error value. The browser
 **Fixed.** With an abstract sort `node`, asking for a model diagram of `a = b` and `a ~= b` exhausted the test timeout. After each unsatisfiable cardinality bound, the model finder increased the bound and retried the same contradiction.
 
 If the singleton attempt fails, the model finder now checks the original constraints once without a size bound. An inconsistent query returns no diagram. A satisfiable query continues the search for the smallest model. `TestModelDiagramTerminatesOnInconsistentAbstractSort` also checks that two unequal constants still yield a two-element universe.
+
+## UPDR returned a proof with unresolved enumeration goals
+
+**Fixed.** An initializer set every entry of `seen` to true and the only export did nothing. UPDR reported success for `seen(a)` while leaving two goals for `~seen(a)` on its stack. The refutation check used a separate solver without the module's enumeration or integer interpretations. It also treated `0 = 1` as a possible integer assignment.
+
+Refutation now checks the state, axioms and goal using the module solver. It preserves existential witnesses for open goals and propagates solver errors to the proof loop. A missing diagram for a satisfiable obligation stops the proof. `TestUPDRDischargesImpossibleEnumerationGoal` checks that a successful proof empties its stack. `TestRefutedGoalUsesIntegerInterpretation` checks integer equality, an open goal with a witness and a translation error.

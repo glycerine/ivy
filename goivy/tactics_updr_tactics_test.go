@@ -107,6 +107,26 @@ func TestUPDRProvesPreservedBoolean(t *testing.T) {
 	}
 }
 
+func TestUPDRDischargesImpossibleEnumerationGoal(t *testing.T) {
+	src := "#lang ivy1.7\ntype node = {a,b}\nrelation seen(X:node)\nafter init { seen(X) := true }\nexport action idle = {}\ninvariant seen(a)\n"
+	mod, err := goivy.IvyFromString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag := goivy.NewAnalysisGraph(mod)
+	initial := ag.AddInitialState(mod.InitCond, nil)
+	tc := goivy.NewTacticsContext(ag, mod)
+	bad := goivy.NegateClauses(tc.GetSafetyProperty()).ToFormula()
+	goal := goivy.GoalAtArgNode(bad, initial)
+	if !tc.RefutedGoal(goal) {
+		t.Error("~seen(a) remains an open goal even though the initializer sets every entry")
+	}
+	pdr := goivy.UPDR{TC: tc, MaxFrames: 4, MaxGoalSteps: 10}
+	if proved, err := pdr.Apply(goal); !proved || err != nil || tc.Goals.Len() != 0 {
+		t.Fatalf("proved=%t, error=%v, unresolved proof goals=%d", proved, err, tc.Goals.Len())
+	}
+}
+
 func TestUPDRChecksIndexedAssignments(t *testing.T) {
 	for _, value := range []string{"flag(n)", "false"} {
 		t.Run(value, func(t *testing.T) {
