@@ -487,3 +487,9 @@ Interpreter states now read the module declarations unless an interactive caller
 **Fixed.** Given `d = p` as a clause definition and `p` as a premise, both the batch implication checker and the assume/assert sequence checker panicked before checking `d`. They used a negation helper that rejects all definitions. Python accepts the definition, proves `d`, and rejects `~d`.
 
 Both operations now use the same dual-clause construction as Python. `TestSolverChecksAssertionsWithDefinitions` checks the positive and negative obligations through both solver entry points.
+
+## Interpreter conjecture checks allowed negative natural numbers
+
+**Fixed.** For a natural-number individual `n`, the interpreter marked both `~(n < 0)` and `n = 0` undecided. It tested implications through a raw translator that omitted the type constraint on `n` and built a fresh solver context per conjecture.
+
+The interpreter now uses the module's clause translation for the shared premise and each negated conjecture. It checks each obligation independently on one solver. `TestUndecidedConjecturesRespectNaturalSortBounds` verifies that only `n = 0` remains undecided.

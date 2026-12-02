@@ -14,27 +14,40 @@ import (
 // Corresponds to Python's clauses_imply_list.
 func (s *Solver) ClausesImplyList(clauses1 *Clauses, clauses2List []*Clauses) ([]bool, error) {
 	xtracer.Trace("ivy_solver.py:1036 clauses_imply_list() ENTER")
-	z3solver := s.newZ3Solver()
-
-	z1, err := s.ClausesToZ3(clauses1)
+	check, err := s.clauseImplicationChecker(clauses1)
 	if err != nil {
 		return nil, err
 	}
-	z3solver.Assert(z1)
-
 	results := make([]bool, len(clauses2List))
 	for i, clauses2 := range clauses2List {
-		dual := DualClauses(clauses2, nil, nil)
-		z2, err := s.ClausesToZ3(dual)
+		results[i], err = check(clauses2)
 		if err != nil {
 			return nil, err
 		}
-		z3solver.Push()
-		z3solver.Assert(z2)
-		results[i] = s.checkZ3(z3solver) == smt.Unsat
-		z3solver.Pop()
 	}
 	return results, nil
+}
+
+// clauseImplicationChecker asserts the shared premise once. Each call tests
+// one conclusion independently on the same solver.
+func (s *Solver) clauseImplicationChecker(premise *Clauses) (func(*Clauses) (bool, error), error) {
+	z1, err := s.ClausesToZ3(premise)
+	if err != nil {
+		return nil, err
+	}
+	z3solver := s.newZ3Solver()
+	z3solver.Assert(z1)
+	return func(conclusion *Clauses) (bool, error) {
+		z2, err := s.ClausesToZ3(DualClauses(conclusion, nil, nil))
+		if err != nil {
+			return false, err
+		}
+		z3solver.Push()
+		z3solver.Assert(z2)
+		implied := s.checkZ3(z3solver) == smt.Unsat
+		z3solver.Pop()
+		return implied, nil
+	}, nil
 }
 
 // ConditionClauses wraps each formula in clauses with an implication from fmla.

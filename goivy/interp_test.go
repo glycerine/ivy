@@ -884,6 +884,19 @@ func TestUndecidedConjectures(t *testing.T) {
 	}
 }
 
+func TestUndecidedConjecturesRespectNaturalSortBounds(t *testing.T) {
+	mod, err := IvyFromString("#lang ivy1.7\ntype count\ninterpret count -> nat\nindividual n:count\ninvariant ~(n < 0)\ninvariant n = 0\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := NewInterpState(mod, nil, nil, "")
+	got := UndecidedConjectures(state)
+	want := mod.Conjs()[1]
+	if len(got) != 1 || Key(got[0].ToFormula()) != Key(want.ToFormula()) {
+		t.Fatalf("undecided=%v, want just %v", got, want)
+	}
+}
+
 func TestFilterConjectures(t *testing.T) {
 	m := New()
 	s := NewInterpState(m, nil, nil, "")

@@ -202,14 +202,16 @@ func UndecidedConjectures(state *InterpState) []*Clauses {
 	}
 	axioms := state.Domain.BackgroundTheory(state.InScope)
 	premise := AndClausesTyped(state.Clauses, axioms)
-	premiseFmla := premise.ToFormula()
+	solver := NewSolver(state.Domain, nil)
+	defer solver.Close()
+	check, err := solver.clauseImplicationChecker(premise)
+	if err != nil {
+		return conjs
+	}
 
 	var undecided []*Clauses
 	for _, c := range conjs {
-		solver := NewSolver(state.Domain, nil)
-		t := solver.NewTranslator()
-
-		implied, err := t.Implies(premiseFmla, c.ToFormula())
+		implied, err := check(c)
 		if err != nil || !implied {
 			undecided = append(undecided, c)
 		}
