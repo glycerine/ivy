@@ -341,9 +341,16 @@ func (s *Solver) modelIfNone(clauses *Clauses, implied *Clauses, model *Herbrand
 		}
 		z3solver.Pop()
 
-		// Safety: if no uninterpreted sorts, don't loop
 		if len(uninterpSorts) == 0 {
 			return nil, nil
+		}
+		// A singleton bound can fail even when the clauses have a model.
+		// Check the unbounded problem once before trying larger domains.
+		if sortSize == 1 {
+			result, err := s.decideZ3(z3solver)
+			if err != nil || result == smt.Unsat {
+				return nil, err
+			}
 		}
 	}
 }

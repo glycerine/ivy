@@ -7,6 +7,25 @@ import (
 	"github.com/glycerine/ivy/goivy/smt"
 )
 
+func TestModelDiagramTerminatesOnInconsistentAbstractSort(t *testing.T) {
+	node := &UninterpretedSort{Name: "node"}
+	sig := NewSig()
+	sig.Sorts.Set(node.Name, node)
+	s := NewSolverFromSig(sig, nil)
+	defer s.Close()
+	equal := &Eq{T1: NewConst("a", node), T2: NewConst("b", node)}
+	different := FormulaToClauses(&LogicNot{Body: equal}, nil)
+	contradiction := AndClausesTyped(different, FormulaToClauses(equal, nil))
+	got, err := s.ClausesModelToDiagram(contradiction, nil, nil)
+	if err != nil || got != nil {
+		t.Fatalf("diagram of a=b and a~=b = %v, error=%v", got, err)
+	}
+	model, err := s.modelIfNone(different, nil, nil)
+	if err != nil || model == nil || len(model.SortUniverse(node)) != 2 {
+		t.Fatalf("expected two distinct nodes, model=%v, error=%v", model, err)
+	}
+}
+
 func TestModelDiagramEntailsBooleanValues(t *testing.T) {
 	s := NewSolver(nil, nil)
 	defer s.Close()

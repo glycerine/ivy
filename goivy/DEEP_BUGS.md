@@ -415,3 +415,9 @@ The interpolation translator now retains the original enumeration and uses its r
 **Fixed.** The PDR check returned an error status for both an invariant violated by initialization and one violated by an exported step. The tactic had found a counterexample in each case, but the browser treated its diagnostic as a checker failure.
 
 UPDR now identifies a counterexample with a distinct Go error value. The browser reports the invariant as failed and displays the tactic's explanation. `TestPDRCheckReportsViolatedInvariant` covers both paths, and the client/server browser test requires a passing proof.
+
+## Asking for a diagram of inconsistent clauses searched forever
+
+**Fixed.** With an abstract sort `node`, asking for a model diagram of `a = b` and `a ~= b` exhausted the test timeout. After each unsatisfiable cardinality bound, the model finder increased the bound and retried the same contradiction.
+
+If the singleton attempt fails, the model finder now checks the original constraints once without a size bound. An inconsistent query returns no diagram. A satisfiable query continues the search for the smallest model. `TestModelDiagramTerminatesOnInconsistentAbstractSort` also checks that two unequal constants still yield a two-element universe.
