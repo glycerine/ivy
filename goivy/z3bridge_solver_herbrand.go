@@ -851,11 +851,11 @@ func SortCard(sort Sort, sig *Sig) int {
 			}
 			// Check for BV interpretation (bv, strbv, intbv all map to BitVec)
 			if s, isStr := itp.(string); isStr {
-				base, params, ok := ParseIntParams(s)
-				if ok && len(params) > 0 {
-					switch base {
-					case "bv", "strbv", "intbv":
-						return 1 << uint(params[0])
+				xtracer.Trace("ivy_solver.py:152 parse_int_params() ENTER name=%s", s)
+				if isNativeBitVectorName(s) {
+					width, err := nativeBitVectorWidth(s)
+					if err == nil && width < strconv.IntSize-1 {
+						return 1 << width
 					}
 				}
 			}

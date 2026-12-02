@@ -253,3 +253,9 @@ Array construction now resolves both component names in the Ivy signature, and n
 **Fixed.** Translating a quantifier with raw binder names temporarily replaced the solver constant for `X:word` with `X`. When translation of the second binder failed, that replacement stayed in the shared cache. Translating the ordinary variable again returned the wrong symbol.
 
 The translator now restores temporary bindings in reverse order on every exit. `TestRawQuantifierRestoresVariableNamesAfterError` verifies that the first variable regains its ordinary name whether it was already cached or first encountered inside the failed quantifier.
+
+## Bit-vector cardinality disagreed with the solver
+
+**Fixed.** `SortCard` returned two values for `intbv[1][13][2]`, an interpretation used by the QUIC examples. Its solver representation is two bits wide and has four values. The cardinality calculation used the first parameter as the width. It also reported zero values for a 128-bit sort after a machine-integer overflow.
+
+Cardinality now uses the same width conversion as the solver and reports `-1` when the exact count exceeds the API’s integer range. `TestSortCardUsesTheSolverBitWidth` covers the QUIC interpretation, tagged and underscore-separated widths, and unrepresentable counts.

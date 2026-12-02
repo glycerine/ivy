@@ -574,6 +574,26 @@ func TestSortCard_BV(t *testing.T) {
 	}
 }
 
+func TestSortCardUsesTheSolverBitWidth(t *testing.T) {
+	word := &UninterpretedSort{Name: "word"}
+	sig := NewSig()
+	for _, tc := range []struct {
+		native string
+		card   int
+	}{
+		{"intbv[1][13][2]", 4},
+		{"intbv[tag][4]", 16},
+		{"bv[0_8]", 256},
+		{"bv[63]", -1},
+		{"bv[128]", -1},
+	} {
+		sig.Interp.Set("word", tc.native)
+		if got := SortCard(word, sig); got != tc.card {
+			t.Errorf("SortCard(%s) = %d, want %d", tc.native, got, tc.card)
+		}
+	}
+}
+
 // TestSortCard_Uninterpreted checks that uninterpreted sorts return -1.
 func TestSortCard_Uninterpreted(t *testing.T) {
 	sort := &UninterpretedSort{Name: "T"}
