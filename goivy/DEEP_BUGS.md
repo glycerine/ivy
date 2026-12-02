@@ -505,3 +505,9 @@ The solver now asserts the bounds for referenced symbols and free variables alon
 **Fixed.** In a module with the axiom `~seen(b)`, trying either `seen(b)` or `~seen(b)` as a custom conjecture or property stopped at a syntax-tree type assertion. Neither command reached the solver. Selecting a conjecture already stored in the module bypassed the faulty path.
 
 Both proof commands now use the module-aware Boolean formula compiler used by graph BMC. `TestBrowserChecksCustomConjecturesAndProperties` verifies that each command finds a counterexample for the first query and recognizes the second as true.
+
+## ABC proved a false invariant after truncating a decimal numeral to zero
+
+**Fixed.** For a four-bit variable initialized to `18446744073709551617`, GoIvy's ABC backend proved `invariant x = 0` and rejected `x = 1`. The decimal scanner overflowed a machine integer and its error was ignored. Python Ivy's ABC run showed `x = 1` immediately after initialization.
+
+The AIG encoder now reads decimal numerals at arbitrary precision, takes the declared number of bits, and reports malformed input. `TestMCChecksWideDecimalInitializer` exercises both verdicts through the checker. `TestEncoderPreservesDecimalBits` covers 65-bit constants, sign extension, malformed numerals, and nullary applications.

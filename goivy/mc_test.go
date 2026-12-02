@@ -1,11 +1,62 @@
 package goivy
 
 import (
+	"errors"
 	"fmt"
 	"math/rand"
 	"strings"
 	"testing"
 )
+
+func TestMCChecksWideDecimalInitializer(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const src = "#lang ivy1.7\ntype word\ninterpret word -> bv[4]\nindividual x:word\nafter init {x := 18446744073709551617}\naction tick = {x := 18446744073709551617}\nexport tick\ninvariant x = "
+	for _, want := range []string{"0", "1"} {
+		cfg := NewConfig()
+		cfg.OptMC = true
+		err := StartSourceWithConfig("bits.ivy", src+want+"\n", cfg)
+		var cex *MCCounterexampleFailure
+		if want == "0" {
+			if !errors.As(err, &cex) || !strings.Contains(cex.Error(), "x = 1") {
+				t.Errorf("invariant x = 0: wanted a trace with x = 1, got %v", err)
+			}
+		} else if err != nil {
+			t.Errorf("invariant x = 1: %v", err)
+		}
+	}
+}
+
+func TestEncoderPreservesDecimalBits(t *testing.T) {
+	word := &UninterpretedSort{Name: "word"}
+	enc := NewEncoder(nil, nil, nil, map[string]interface{}{"word": "bv[65]"})
+	nullary, err := NewFunctionSort(word)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ literal, bits string }{
+		{"18_446_744_073_709_551_617", "1" + strings.Repeat("0", 63) + "1"},
+		{"-1", strings.Repeat("1", 65)},
+		{"12x", ""}, {"1__2", ""},
+	} {
+		for _, expr := range []Expr{NewConst(tc.literal, word), MustApply(NewConst(tc.literal, nullary))} {
+			bits, err := enc.Eval(expr, nil)
+			if tc.bits == "" {
+				if err == nil {
+					t.Errorf("accepted malformed numeral %s", tc.literal)
+				}
+				continue
+			}
+			if err != nil || len(bits) != len(tc.bits) {
+				t.Fatalf("%s: got %d bits, error=%v", tc.literal, len(bits), err)
+			}
+			for i, bit := range bits {
+				if bit != int(tc.bits[i]-'0') {
+					t.Fatalf("%s: bit %d = %d, want %c", tc.literal, i, bit, tc.bits[i])
+				}
+			}
+		}
+	}
+}
 
 // evalConstLit evaluates a literal in a circuit that has no real inputs
 // (only constant True/False connections). It runs simulation with all-zero inputs.

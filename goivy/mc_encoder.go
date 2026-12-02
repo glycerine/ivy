@@ -3,7 +3,10 @@ package goivy
 import (
 	"fmt"
 	"math"
+	"math/big"
+	"regexp"
 	"strconv"
+	"strings"
 )
 
 // Encoder wraps an Aiger circuit with multi-bit encoding for finite sorts.
@@ -404,10 +407,8 @@ func (e *Encoder) evalRec(expr Expr, getdef GetDefFunc) ([]int, error) {
 		}
 
 		// Numeral with interpreted sort
-		if IsNumeral(sym) && isInterpretedSort(sym.CSort) {
-			n := getEncodingBits(sym.CSort)
-			val := parseNum(sym.Name)
-			return e.BinEnc(val, n), nil
+		if IsNumeral(sym) && len(t.Terms) == 0 {
+			return e.encodeNumeral(sym.Name, SortRange(sym.CSort))
 		}
 
 		// Arithmetic operation on interpreted sort
@@ -446,11 +447,7 @@ func (e *Encoder) evalRec(expr Expr, getdef GetDefFunc) ([]int, error) {
 			return e.BinEnc(idx, bits), nil
 		}
 		if IsNumeral(t) {
-			n, err := GetEncodingBits(t.CSort, e.Interp)
-			if err != nil {
-				return nil, err
-			}
-			return e.BinEnc(parseNum(t.Name), n), nil
+			return e.encodeNumeral(t.Name, t.CSort)
 		}
 		// Plain symbol
 		if lit, ok := e.Lit(t); ok {
@@ -654,25 +651,30 @@ func getSortSizeWithInterp(s Sort, interp map[string]interface{}) int {
 	return getSortSize(s)
 }
 
-// parseNum parses a numeral string to int.
-func parseNum(s string) int {
-	var n int
-	fmt.Sscanf(s, "%d", &n)
-	return n
-}
+var mcDecimalLiteral = regexp.MustCompile(`^[+-]?[0-9]+(_[0-9]+)*$`)
 
-// isInterpretedSort checks if a sort is interpreted (has fixed meaning).
-func isInterpretedSort(s Sort) bool {
-	if s == nil {
-		return false
+func (e *Encoder) encodeNumeral(name string, s Sort) ([]int, error) {
+	width, err := GetEncodingBits(s, e.Interp)
+	if err != nil {
+		return nil, err
 	}
-	switch s.(type) {
-	case *LogicEnumeratedSort:
-		return true
+	if small, err := strconv.Atoi(name); err == nil && (small >= 0 || width <= strconv.IntSize) {
+		return e.BinEnc(small, width), nil
 	}
-	// Check by name for common interpreted sorts
-	name := s.String()
-	return name == "int" || name == "nat" || name == "bool" || name == "bv"
+	// Python's AIG encoder uses int(name), then takes the low width bits.
+	digits := name
+	if strings.Contains(name, "_") && mcDecimalLiteral.MatchString(name) {
+		digits = strings.ReplaceAll(name, "_", "")
+	}
+	wide, ok := new(big.Int).SetString(digits, 10)
+	if !ok {
+		return nil, fmt.Errorf("invalid decimal numeral %q in AIG encoding", name)
+	}
+	bits := make([]int, width)
+	for i := range bits {
+		bits[width-1-i] = int(wide.Bit(i))
+	}
+	return bits, nil
 }
 
 // bitsToBoolExprs converts a string of '0'/'1' chars into a slice of
