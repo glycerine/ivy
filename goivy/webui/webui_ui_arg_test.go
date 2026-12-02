@@ -474,6 +474,33 @@ func TestBMCNilAG(t *testing.T) {
 	}
 }
 
+func TestArgBMCCompilesTypedErrorConditions(t *testing.T) {
+	s := NewSession(goivy.NewConfig(), "bmc-formula")
+	src := "#lang ivy1.7\ntype node = {a,b}\nrelation seen(X:node)\naxiom seen(a)\naxiom ~seen(b)\ninvariant seen(a)\n"
+	if err := s.LoadFileContent("typed.ivy", []byte(src)); err != nil {
+		t.Fatal(err)
+	}
+	s.AG.AddInitialState(nil, nil)
+	s.syncARGToGraph()
+	for _, test := range []struct {
+		query string
+		found bool
+	}{{"seen(a)", true}, {"seen(b)", false}} {
+		result, err := s.ArgNodeAction("state_0", "bmc", map[string]interface{}{"bound": 0, "err_cond": test.query})
+		if err != nil || result["reachable"] != test.found {
+			t.Errorf("%s: reachable=%v, error=%v, want %t", test.query, result["reachable"], err, test.found)
+		}
+	}
+	if _, err := s.AGUI.BMC(0, "seen(a)", 0); err != nil {
+		t.Errorf("BMC on a declared predicate: %v", err)
+	}
+	for _, invalid := range []string{"missing(a)", "a"} {
+		if _, err := s.AGUI.BMC(0, invalid, 0); err == nil {
+			t.Errorf("invalid BMC condition %q accepted", invalid)
+		}
+	}
+}
+
 func TestArgNodeActionBMCReturnsReachabilityAndTrace(t *testing.T) {
 	cfg := goivy.NewConfig()
 	s := NewSession(cfg, "test-arg-node-bmc")

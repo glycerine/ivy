@@ -22,7 +22,7 @@ func parseConstraintString(s string) (goivy.Expr, error) {
 	return nil, fmt.Errorf("constraint %q: parsed to %T, not logic.Expr (use *Expr variant with compiled context)", s, astNode)
 }
 
-func parseBMCErrorConditionString(s string) (goivy.Expr, error) {
+func parseBMCErrorConditionString(s string, mod *goivy.Module) (goivy.Expr, error) {
 	text := strings.TrimSpace(s)
 	switch strings.ToLower(text) {
 	case "true":
@@ -30,12 +30,12 @@ func parseBMCErrorConditionString(s string) (goivy.Expr, error) {
 	case "false":
 		return goivy.False, nil
 	}
-	astNode, err := goivy.ToFormula(text)
+	expr, err := goivy.NewCompiler(mod.Sig, mod).ToFormula(text)
 	if err != nil {
-		return nil, fmt.Errorf("parse error condition: %w", err)
+		return nil, fmt.Errorf("compile error condition: %w", err)
 	}
-	if expr, ok := astNode.(goivy.Expr); ok {
-		return expr, nil
+	if !goivy.IsBoolean(expr) {
+		return nil, fmt.Errorf("expected a Boolean error condition, got %s", expr.NodeSort())
 	}
-	return nil, fmt.Errorf("error condition is not a logic expression")
+	return expr, nil
 }

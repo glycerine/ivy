@@ -457,3 +457,9 @@ Bounded safety now closes the assertion before negating it. `TestBoundedSafetyFi
 **Fixed.** An Ivy 1.6 module could declare an individual named `require`, but the same compiler rejected it in a subsequent term or formula. An Ivy 1.8 module similarly lost its bit-extraction syntax. Both convenience methods unconditionally parsed the new text as Ivy 1.7.
 
 The compiler now reads the version from its module configuration when compiling expression text. `TestCompilerParsesExpressionsInModuleLanguageVersion` exercises terms and formulas for Ivy 1.6, 1.7 and 1.8 in the same process.
+
+## Browser graph BMC rejected declared predicates as error conditions
+
+**Fixed.** In a module where `seen(a)` holds and `seen(b)` is false, the graph BMC command rejected both queries before checking reachability. It parsed the text and tried to treat the syntax tree as a solver expression.
+
+Both browser entry points now compile the condition against the graph's module and require a Boolean result. `TestArgBMCCompilesTypedErrorConditions` checks both reachability answers and verifies that unknown predicates and non-Boolean terms produce errors.

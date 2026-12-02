@@ -2704,7 +2704,7 @@ func (ui *AnalysisGraphUI) BMC(nodeID int, errCond string, bound int) (*WebUIAna
 	if err != nil {
 		return nil, err
 	}
-	fExpr, parseErr := parseBMCErrorConditionString(errCond)
+	fExpr, parseErr := parseBMCErrorConditionString(errCond, ui.AG.Domain)
 	if parseErr != nil {
 		return nil, parseErr
 	}
