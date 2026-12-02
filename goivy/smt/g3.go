@@ -141,6 +141,11 @@ func (ctx *Z3Context) BoolVal(v bool) Z3Expr        { return ctx.newExpr(handle(
 func (ctx *Z3Context) IntVal(v int64) Z3Expr {
 	return ctx.newExpr(handle(ctx.c.IntNumeral(v, ctx.IntSort().c)))
 }
+
+// IntValOfSort constructs an integer-valued numeral in its declared numeric sort.
+func (ctx *Z3Context) IntValOfSort(v int64, sort Z3Sort) Z3Expr {
+	return ctx.newExpr(handle(ctx.c.IntNumeral(v, sort.c)))
+}
 func (ctx *Z3Context) Function(name string, domain []Z3Sort, rng Z3Sort) FuncDecl {
 	return ctx.newFuncDecl(handle(ctx.c.Function(name, sortHandles(domain), rng.c)))
 }

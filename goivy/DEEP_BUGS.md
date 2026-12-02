@@ -181,3 +181,9 @@ Isolate construction now invokes each explicitly interpreted operator with typed
 **Fixed.** Quantifier normalization and second-order substitution rebuilt typed conditionals with a nil sort. A predicate expecting an unrelated type then accepted the rewritten conditional. Cloning with new branches could also retain the old type, and solver translation and model-checking transformations could create conditionals with no type.
 
 Rebuilt conditionals now cache the sort of their new then-branch, as Python does. Sort lookup stays constant-time for nested conditionals. `TestIteSortAfterRewriting` exercises the invalid application, branch replacement, and the Boolean constraint introduced by conditional elimination. `TestZ3ConditionalRetainsOperandSort` checks a conditional translated back from the solver.
+
+## Real division of literals used integer arithmetic
+
+**Fixed.** With `interpret t -> real`, Go proved `(1:t) / (2:t) = (0:t)` and rejected `(1:t) / (2:t) > (0:t)`. Both numeral translation paths constructed integer solver values for real literals, so the solver performed integer division. Python gives the opposite verdicts.
+
+The solver and translator now share numeral conversion and construct the value in its declared solver sort. `TestRealNumeralsUseRealDivision` checks both properties over reals and integers and inspects the resulting sort through the direct solver API.

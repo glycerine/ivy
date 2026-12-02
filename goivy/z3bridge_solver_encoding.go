@@ -4,7 +4,6 @@ package goivy
 
 import (
 	"fmt"
-	"strconv"
 
 	"github.com/glycerine/ivy/goivy/smt"
 	"github.com/glycerine/ivy/goivy/xtracer"
@@ -382,73 +381,7 @@ func CollectNumerals(z3term smt.Z3Expr) []smt.Z3Expr {
 // Corresponds to Python's numeral_to_z3 (ivy_solver.py:388-404).
 func (s *Solver) NumeralToZ3(num *Const) (smt.Z3Expr, error) {
 	xtracer.Trace("ivy_solver.py:417 numeral_to_z3() ENTER num=%v", num)
-	ctx := s.tr.Ctx
-	sortName := IvySortName(num.CSort)
-
-	// Python: z3sort = lookup_native(num.sort, sorts, "sort")
-	nativeResult := s.tr.LookupNative(sortName, num.CSort, "sort")
-	z3sort, isSort := nativeResult.(smt.Z3Sort)
-	if !isSort {
-		// Uninterpreted sort: Python lines 457-459
-		// return z3.Const(num.name+':'+num.sort.name, num.sort.to_z3())
-		xtracer.Trace("TranslateSort_call callsite=numeral_to_z3 HASH canon=%s", num.CSort.Sexp())
-		translated, err := s.tr.TranslateSort(num.CSort)
-		if err != nil {
-			return smt.Z3Expr{}, fmt.Errorf("cannot translate sort for numeral %q: %w", num.Name, err)
-		}
-		return ctx.Const(num.Name+":"+sortName, translated), nil
-	}
-
-	// Strip quotes if present.
-	// Python: name = num.name[1:-1] if num.name.startswith('"') else num.name
-	name := num.Name
-	if len(name) >= 2 && name[0] == '"' && name[len(name)-1] == '"' {
-		name = name[1 : len(name)-1]
-	}
-
-	// String sort: Python lines 395-396
-	// if isinstance(z3sort, z3.SeqSortRef) and z3sort.is_string(): return z3.StringVal(name)
-	if z3sort.Kind() == smt.SortSeq {
-		return ctx.StringVal(name), nil
-	}
-
-	// Parse integer value.
-	// Python: val = z3sort.cast(str(int(name, 0)))  — int(name, 0) handles 0x, 0b, etc.
-	intVal, err := strconv.ParseInt(name, 0, 64)
-	if err != nil {
-		return smt.Z3Expr{}, fmt.Errorf("cannot parse numeral %q: %w", name, err)
-	}
-
-	// Create Z3 value based on sort kind.
-	var val smt.Z3Expr
-	switch z3sort.Kind() {
-	case smt.SortInt:
-		val = ctx.IntVal(intVal)
-	case smt.SortBV:
-		val = ctx.BvVal(intVal, ctx.BvSortSize(z3sort))
-	default:
-		// Fallback: create as IntVal (covers RangeSort which maps to IntSort)
-		val = ctx.IntVal(intVal)
-	}
-
-	// Range sort clamping.
-	// Python lines 399-403:
-	//   if handle_range_sorts and sort in ivy_logic.sig.interp:
-	//       itp = ivy_logic.sig.interp[sort]
-	//       if isinstance(itp, ivy_logic.RangeSort):
-	//           lb,ub = range_sort_bounds_to_z3(itp)
-	//           val = z3.If(val < lb, lb, z3.If(ub < val, ub, val))
-	if s.sig != nil && s.HandleRangeSorts {
-		if itp, ok := s.sig.Interp.Get2(sortName); ok {
-			if rs, isRS := itp.(*RangeSort); isRS {
-				lb, ub, err2 := s.RangeSortBoundsToZ3(rs)
-				if err2 == nil {
-					val = ctx.Ite(ctx.Lt(val, lb), lb, ctx.Ite(ctx.Lt(ub, val), ub, val))
-				}
-			}
-		}
-	}
-	return val, nil
+	return s.tr.numeralValue(num.Name, num.CSort)
 }
 
 // EnumeratedToNumeral converts an enumerated constant to its ordinal number.

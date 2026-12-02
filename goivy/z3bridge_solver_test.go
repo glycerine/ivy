@@ -3307,6 +3307,34 @@ func TestZ3BridgeNumeralToZ3_IntValue(t *testing.T) {
 	}
 }
 
+func TestRealNumeralsUseRealDivision(t *testing.T) {
+	for _, tc := range []struct {
+		interpretation, comparison string
+		valid                      bool
+	}{
+		{"real", "=", false}, {"real", ">", true},
+		{"int", "=", true}, {"int", ">", false},
+	} {
+		src := "#lang ivy1.7\ntype t\ninterpret t -> " + tc.interpretation +
+			"\nproperty (1:t) / (2:t) " + tc.comparison + " (0:t)\n"
+		err := StartSourceWithConfig("division.ivy", src, NewConfig())
+		if tc.valid && err != nil {
+			t.Errorf("%s division %s 0: %v", tc.interpretation, tc.comparison, err)
+		}
+		if !tc.valid && (err == nil || !strings.Contains(err.Error(), "failed checks: 1")) {
+			t.Errorf("%s division %s 0: got %v, want a failed property", tc.interpretation, tc.comparison, err)
+		}
+	}
+	sig := NewSig()
+	sig.Interp.Set("t", "real")
+	s := NewSolverFromSig(sig, nil)
+	defer s.Close()
+	num, err := s.NumeralToZ3(NewConst("1", &UninterpretedSort{Name: "t"}))
+	if err != nil || num.ExprSort().Kind() != smt.SortReal {
+		t.Fatalf("NumeralToZ3 returned %v, error %v, want a real numeral", num, err)
+	}
+}
+
 // TestNumeralToZ3_BvValue verifies NumeralToZ3 creates BvVal for BV sorts.
 func TestZ3BridgeNumeralToZ3_BvValue(t *testing.T) {
 	sig := NewSig()

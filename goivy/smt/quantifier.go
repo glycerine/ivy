@@ -382,6 +382,20 @@ func (ctx *Z3Context) IntVal(val int64) Z3Expr {
 	return e
 }
 
+// IntValOfSort constructs an integer-valued numeral in its declared numeric sort.
+func (ctx *Z3Context) IntValOfSort(val int64, sort Z3Sort) Z3Expr {
+	var e Z3Expr
+	ctx.do(func() {
+		if z3FitsCInt(val) {
+			e = ctx.newExpr(C.Z3_mk_int(ctx.c, C.int(val), sort.c))
+		} else {
+			e = ctx.newExpr(C.Z3_mk_int64(ctx.c, C.int64_t(val), sort.c))
+		}
+	})
+	runtime.KeepAlive(sort)
+	return e
+}
+
 // --- FuncDecl ---
 
 // FuncDecl wraps a Z3 function declaration.

@@ -178,6 +178,14 @@ func (t *Translator) EnumEq(t1, t2 Expr, sort *LogicEnumeratedSort) (*smt.Z3Expr
 // when this translator operates in an interpolation context.
 func (t *Translator) Numeral(name string, sort Sort) (*smt.Z3Expr, error) {
 	xtracer.Trace("ivy_solver.py:417 numeral_to_z3() ENTER num=%s:%s", name, IvySortName(sort))
+	val, err := t.numeralValue(name, sort)
+	if err != nil {
+		return nil, err
+	}
+	return &val, nil
+}
+
+func (t *Translator) numeralValue(name string, sort Sort) (smt.Z3Expr, error) {
 	sortName := IvySortName(sort)
 
 	nativeResult := t.LookupNative(sortName, sort, "sort")
@@ -186,10 +194,10 @@ func (t *Translator) Numeral(name string, sort Sort) (*smt.Z3Expr, error) {
 		xtracer.Trace("TranslateSort_call callsite=numeral_to_z3 HASH canon=%s", sort.Sexp())
 		translated, err := t.TranslateSort(sort)
 		if err != nil {
-			return nil, fmt.Errorf("cannot translate sort for numeral %q: %w", name, err)
+			return smt.Z3Expr{}, fmt.Errorf("cannot translate sort for numeral %q: %w", name, err)
 		}
 		result := t.Ctx.Const(name+":"+sortName, translated)
-		return &result, nil
+		return result, nil
 	}
 
 	cleanName := name
@@ -197,25 +205,21 @@ func (t *Translator) Numeral(name string, sort Sort) (*smt.Z3Expr, error) {
 		cleanName = cleanName[1 : len(cleanName)-1]
 	}
 
-	if z3sort.Kind() == smt.SortSeq {
-		result := t.Ctx.StringVal(cleanName)
-		return &result, nil
+	switch z3sort.Kind() {
+	case smt.SortSeq:
+		return t.Ctx.StringVal(cleanName), nil
+	case smt.SortInt, smt.SortBV, smt.SortReal:
+	default:
+		return smt.Z3Expr{}, fmt.Errorf("cannot cast numeral %q to sort %s", name, sortName)
 	}
 
 	intVal, err := strconv.ParseInt(cleanName, 0, 64)
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse numeral %q: %w", cleanName, err)
+		return smt.Z3Expr{}, fmt.Errorf("cannot parse numeral %q: %w", cleanName, err)
 	}
 
-	var val smt.Z3Expr
-	switch z3sort.Kind() {
-	case smt.SortInt:
-		val = t.Ctx.IntVal(intVal)
-	case smt.SortBV:
-		val = t.Ctx.BvVal(intVal, t.Ctx.BvSortSize(z3sort))
-	default:
-		val = t.Ctx.IntVal(intVal)
-	}
+	// Cast the integer into the declared solver sort, including Real.
+	val := t.Ctx.IntValOfSort(intVal, z3sort)
 
 	if t.s != nil && t.s.sig != nil && t.s.HandleRangeSorts {
 		if itp, ok := t.s.sig.Interp.Get2(sortName); ok {
@@ -227,7 +231,7 @@ func (t *Translator) Numeral(name string, sort Sort) (*smt.Z3Expr, error) {
 			}
 		}
 	}
-	return &val, nil
+	return val, nil
 }
 
 // NewTranslator creates a Translator that owns its own private cache
