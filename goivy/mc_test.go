@@ -909,6 +909,46 @@ func TestMCWidthOfLargeFiniteRange(t *testing.T) {
 	}
 }
 
+func TestMCChecksWideRangeBounds(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const upper = "18446744073709551617"
+	src := "#lang ivy1.7\ntype index\ninterpret index -> {0.." + upper + "}\nindividual x:index\nafter init {x := " + upper + "}\naction tick = {x := " + upper + "}\nexport tick\ninvariant x = "
+	for _, value := range []string{"18446744073709551616", upper} {
+		cfg := NewConfig()
+		cfg.OptMC = true
+		err := StartSourceWithConfig("range.ivy", src+value+"\n", cfg)
+		if value == upper {
+			if err != nil {
+				t.Error(err)
+			}
+		} else {
+			var cex *MCCounterexampleFailure
+			if !errors.As(err, &cex) || !strings.Contains(cex.Error(), "x = "+upper) {
+				t.Errorf("expected counterexample with x = %s, got %v", upper, err)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		upper string
+		width int
+	}{
+		{strconv.Itoa(math.MaxInt), strconv.IntSize - 1}, {upper, 65},
+	} {
+		s := &RangeSort{Name: "index", Lb: NumeralBound{Value: "0"}, Ub: NumeralBound{Value: tc.upper}}
+		if w, err := GetEncodingBitsSimple(s); w != tc.width || err != nil {
+			t.Errorf("width for 0..%s = %d, error=%v", tc.upper, w, err)
+		}
+	}
+	rangeSort := &RangeSort{Name: "index", Lb: NumeralBound{Value: "0"}, Ub: NumeralBound{Value: upper}}
+	x := NewConst("x", rangeSort)
+	enc := NewEncoder(nil, []*Const{x}, nil, map[string]interface{}{})
+	unused := strings.Repeat("1", 65)
+	if got, ok := enc.GetEncoderState(unused)[Key(x)].(*Const); !ok || got.Name != upper {
+		t.Errorf("unused range encoding decoded to %v, want %s", got, upper)
+	}
+
+}
+
 func TestFiniteEncodingWidthsNearMachineLimit(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

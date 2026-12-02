@@ -535,3 +535,9 @@ BMC now uses the shared integer-subscript parser and validates the method name a
 **Fixed.** A range with a representable cardinality near the machine integer limit hung in the width calculation. Both the MC and Z3 helpers repeatedly doubled an integer, which eventually wrapped to zero. A third helper used a floating-point logarithm and rounded down just above a large power of two.
 
 All three helpers now derive the width from the integer bit length of the largest index. `TestMCWidthOfLargeFiniteRange` and `TestFiniteEncodingWidthsNearMachineLimit` cover the range, solver, and encoder paths at these boundaries.
+
+## ABC rejected finite ranges whose upper bound reached the machine limit
+
+**Fixed.** For a variable in `{0..18446744073709551617}`, GoIvy rejected both an invariant equating it to its initialized value and an invariant equating it to one less. At the largest signed machine integer the width calculation instead returned zero. Python ABC proved the first property and printed the full initialized value in the counterexample for the second.
+
+Range width now comes from the upper bound's bit length. Equality and counterexample decoding use the full bound to map spare bit patterns to the last range value. Small ranges retain machine-integer width and trace decoding. `TestMCChecksWideRangeBounds` checks both verdicts, boundary widths, and a spare encoding.

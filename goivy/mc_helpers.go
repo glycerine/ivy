@@ -2,6 +2,7 @@ package goivy
 
 import (
 	"fmt"
+	"math/big"
 	"math/bits"
 	"strconv"
 	"strings"
@@ -17,6 +18,26 @@ func MCCeilLog2(n int) int {
 	return bits.Len(uint(n - 1))
 }
 
+// A range stores the unsigned value itself, including when its bound exceeds int.
+func mcRangeWidth(s *RangeSort) (int, error) {
+	if upper, err := strconv.Atoi(s.UbString()); err == nil && upper >= 0 {
+		return bits.Len(uint(upper)), nil
+	}
+	upper, err := mcRangeUpper(s)
+	if err != nil {
+		return 0, err
+	}
+	return upper.BitLen(), nil
+}
+
+func mcRangeUpper(s *RangeSort) (*big.Int, error) {
+	upper, ok := mcDecimalInt(s.UbString())
+	if !ok || upper.Sign() < 0 {
+		return nil, fmt.Errorf("invalid range sort upper bound: %s", s.UbString())
+	}
+	return upper, nil
+}
+
 // GetEncodingBits returns the number of bits needed to binary-encode values
 // of the given sort, using the provided interpretation map.
 func GetEncodingBits(sort Sort, interp map[string]interface{}) (int, error) {
@@ -25,11 +46,7 @@ func GetEncodingBits(sort Sort, interp map[string]interface{}) (int, error) {
 	case *LogicEnumeratedSort:
 		return MCCeilLog2(len(t.Extension)), nil
 	case *RangeSort:
-		ub, err := strconv.Atoi(t.UbString())
-		if err != nil {
-			return 0, fmt.Errorf("invalid range sort upper bound: %s", t.UbString())
-		}
-		return MCCeilLog2(ub + 1), nil
+		return mcRangeWidth(t)
 	case *BooleanSort:
 		return 1, nil
 	case *Theory:
@@ -50,11 +67,7 @@ func GetEncodingBitsSimple(sort Sort) (int, error) {
 	case *LogicEnumeratedSort:
 		return MCCeilLog2(len(t.Extension)), nil
 	case *RangeSort:
-		ub, err := strconv.Atoi(t.UbString())
-		if err != nil {
-			return 0, fmt.Errorf("invalid range sort upper bound: %s", t.UbString())
-		}
-		return MCCeilLog2(ub + 1), nil
+		return mcRangeWidth(t)
 	case *BooleanSort:
 		return 1, nil
 	default:

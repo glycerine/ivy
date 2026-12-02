@@ -242,22 +242,35 @@ func (e *Encoder) BinDec(bits []int) int {
 
 // GeBin returns the AIGER literal representing "bits >= n" (big-endian).
 func (e *Encoder) GeBin(bits []int, n int) int {
-	if n == 0 {
+	return e.geBin(bits, big.NewInt(int64(n)))
+}
+
+func (e *Encoder) geBin(bits []int, threshold *big.Int) int {
+	if threshold.Sign() <= 0 {
 		return e.Sub.True()
 	}
-	if n >= (1 << len(bits)) {
+	if threshold.BitLen() > len(bits) {
 		return e.Sub.False()
 	}
-	hval := 1 << (len(bits) - 1)
-	if hval <= n {
-		return e.Sub.Andl(bits[0], e.GeBin(bits[1:], n-hval))
+	res := e.Sub.True()
+	for i := int(threshold.TrailingZeroBits()); i < len(bits); i++ {
+		bit := bits[len(bits)-1-i]
+		if threshold.Bit(i) == 1 {
+			res = e.Sub.Andl(bit, res)
+		} else {
+			res = e.Sub.Orl(bit, res)
+		}
 	}
-	return e.Sub.Orl(bits[0], e.GeBin(bits[1:], n))
+	return res
 }
 
 // EncodeEquality returns a 1-bit result representing equality of two multi-bit values.
 // nvals is the number of valid values in the domain.
 func (e *Encoder) EncodeEquality(nvals int, eterms ...[]int) []int {
+	return e.encodeEqualityAtMax(big.NewInt(int64(nvals)-1), eterms...)
+}
+
+func (e *Encoder) encodeEqualityAtMax(upper *big.Int, eterms ...[]int) []int {
 	if len(eterms) < 2 {
 		return e.True()
 	}
@@ -266,7 +279,7 @@ func (e *Encoder) EncodeEquality(nvals int, eterms ...[]int) []int {
 
 	geBits := make([]int, len(eterms))
 	for i, et := range eterms {
-		geBits[i] = e.GeBin(et, nvals-1)
+		geBits[i] = e.geBin(et, upper)
 	}
 	alt := e.Sub.Andl(geBits...)
 	return []int{e.Sub.Orl(eqs, alt)}
@@ -517,11 +530,11 @@ func (e *Encoder) evalRec(expr Expr, getdef GetDefFunc) ([]int, error) {
 		case *LogicEnumeratedSort:
 			return e.EncodeEquality(len(domain.Extension), lhs, rhs), nil
 		case *RangeSort:
-			ub, err := strconv.Atoi(domain.UbString())
+			upper, err := mcRangeUpper(domain)
 			if err != nil {
-				return nil, fmt.Errorf("invalid range sort upper bound: %s", domain.UbString())
+				return nil, err
 			}
-			return e.EncodeEquality(ub+1, lhs, rhs), nil
+			return e.encodeEqualityAtMax(upper, lhs, rhs), nil
 		default:
 			// Every bit pattern is distinct for bit-vectors and Booleans.
 			return []int{e.Sub.Andl(e.IffMulti(lhs, rhs)...)}, nil
@@ -627,6 +640,14 @@ func getEncodingBits(s Sort) int {
 
 var mcDecimalLiteral = regexp.MustCompile(`^[+-]?[0-9]+(_[0-9]+)*$`)
 
+func mcDecimalInt(name string) (*big.Int, bool) {
+	digits := name
+	if strings.Contains(name, "_") && mcDecimalLiteral.MatchString(name) {
+		digits = strings.ReplaceAll(name, "_", "")
+	}
+	return new(big.Int).SetString(digits, 10)
+}
+
 func (e *Encoder) encodeNumeral(name string, s Sort) ([]int, error) {
 	width, err := GetEncodingBits(s, e.Interp)
 	if err != nil {
@@ -636,11 +657,7 @@ func (e *Encoder) encodeNumeral(name string, s Sort) ([]int, error) {
 		return e.BinEnc(small, width), nil
 	}
 	// Python's AIG encoder uses int(name), then takes the low width bits.
-	digits := name
-	if strings.Contains(name, "_") && mcDecimalLiteral.MatchString(name) {
-		digits = strings.ReplaceAll(name, "_", "")
-	}
-	wide, ok := new(big.Int).SetString(digits, 10)
+	wide, ok := mcDecimalInt(name)
 	if !ok {
 		return nil, fmt.Errorf("invalid decimal numeral %q in AIG encoding", name)
 	}
@@ -680,6 +697,16 @@ func binDecBool(bits []Expr) int {
 	return res
 }
 
+func decodeWideBits(bits []Expr) *big.Int {
+	num := new(big.Int)
+	for i, bit := range bits {
+		if isTrueNode(bit) {
+			num.SetBit(num, len(bits)-1-i, 1)
+		}
+	}
+	return num
+}
+
 // DecodeVal converts multi-bit simulation values to an Ivy expression
 // based on the sort's theory.
 // Python: ivy_mc.py:490-508 Encoder.decode_val(bits, v)
@@ -694,24 +721,24 @@ func (e *Encoder) DecodeVal(bits []Expr, v *Const) Expr {
 		}
 		return NewConst(vals[num], v.CSort)
 	case *RangeSort:
-		num := binDecBool(bits)
-		maxVal, _ := strconv.Atoi(s.Ub.BoundString())
-		if num > maxVal {
-			num = maxVal
+		if upper, err := strconv.Atoi(s.UbString()); err == nil && len(bits) < strconv.IntSize {
+			return NewConst(strconv.Itoa(min(binDecBool(bits), upper)), v.CSort)
 		}
-		return NewConst(strconv.Itoa(num), v.CSort)
+		upper, err := mcRangeUpper(s)
+		if err != nil {
+			panic(err)
+		}
+		num := decodeWideBits(bits)
+		if num.Cmp(upper) > 0 {
+			num = upper
+		}
+		return NewConst(num.String(), v.CSort)
 	case *Theory:
 		if s.Kind == BitVectorKind {
 			if len(bits) < strconv.IntSize {
 				return NewConst(strconv.Itoa(binDecBool(bits)), v.CSort)
 			}
-			var num big.Int
-			for i, bit := range bits {
-				if isTrueNode(bit) {
-					num.SetBit(&num, len(bits)-1-i, 1)
-				}
-			}
-			return NewConst(num.String(), v.CSort)
+			return NewConst(decodeWideBits(bits).String(), v.CSort)
 		}
 	}
 	if IsBooleanSort(v.CSort) {
