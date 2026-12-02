@@ -95,3 +95,9 @@ The bounded checker now runs when actions or initializers need checking. `TestBo
 **Fixed.** An assertion that first fails on the first call to `step` was reported at depth zero. When the first call established the failure condition for the second call, GoIvy reported depth one. Python Ivy reported depths one and two respectively. The counterexample trace already contained the failing step.
 
 The BMC result and its diagnostic now count the failing transition. `TestBMCReportsAssertionDepthAfterTheStep` checks both depths and the presence of the trace.
+
+## Direct state checks discarded assumptions and printed two verdicts
+
+**Fixed.** Calling `CheckFcsInState` to assume `p` and then check `p` failed. The checker skipped the assumption and queried each obligation independently. An unconstrained `p` printed both `FAIL` and `PASS` because the checker invoked a second verdict callback after the solver had already reported the result.
+
+The direct check now passes its ordered conditions to the solver in one call, as the history-based check does. `TestCheckFcsWithoutHistoryPreservesAssumptionsAndVerdicts` verifies the returned result, the failure count and the printed verdict with and without the assumption.

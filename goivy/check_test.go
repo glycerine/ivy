@@ -758,6 +758,35 @@ func TestCheckFcsInStateEmpty(t *testing.T) {
 	}
 }
 
+func TestCheckFcsWithoutHistoryPreservesAssumptionsAndVerdicts(t *testing.T) {
+	p := NewConst("p", Boolean)
+	for _, tc := range []struct {
+		name   string
+		assume bool
+	}{
+		{"unconstrained", false},
+		{"assume p", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mod := New()
+			var checks []Checker
+			if tc.assume {
+				checks = append(checks, NewConjAssumer(mod, mod.Cfg.AstCfg.NewLabeledFormula(nil, p)))
+			}
+			checks = append(checks, NewBaseChecker(mod, p, true, true))
+			var passed bool
+			out := captureStdout(t, func() { passed = CheckFcsInState(mod, checks) })
+			wantPass, wantFail := 0, 1
+			if tc.assume {
+				wantPass, wantFail = 1, 0
+			}
+			if passed != tc.assume || mod.Cfg.Failures != wantFail || strings.Count(out, "PASS\n") != wantPass || strings.Count(out, "FAIL\n") != wantFail {
+				t.Fatalf("passed = %v, failures = %d, output:\n%s", passed, mod.Cfg.Failures, out)
+			}
+		})
+	}
+}
+
 func TestCheckFcsInStateWithChecker(t *testing.T) {
 	mod := New()
 	c := NewBaseChecker(mod, True, false, true)

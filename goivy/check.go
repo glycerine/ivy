@@ -663,33 +663,11 @@ func checkFcsNormalPath(mod *Module, ag *AnalysisGraph, post *State,
 		if res != nil && mod.Cfg.Diagnose {
 			ShowCounterexample(ag, post, res)
 		}
-	} else {
-		// No history — fall back to direct solver check.
-		// This happens when ag/post are nil (e.g., property checking with true pre-state).
-		// Python never takes this path (always provides ag/post), but Go has
-		// CheckFcsInState which can reach here. We must invoke checker callbacks
-		// just as history.SatisfyWithCond would.
+	} else if len(finalConds) > 0 {
+		// Use the same ordered assumptions and verdict callbacks as the history path.
 		baseClauses := TrueClauses(EmptyAnnotation{})
 		combined := AndClausesTyped(baseClauses, axioms)
-
-		for _, fc := range filteredCheckers {
-			fc.Start()
-			if fc.Assume() {
-				continue
-			}
-			// Check this individual checker against the combined clauses.
-			fcConds := []FinalCond{fc}
-			mr, _ := SmallModelClauses(combined, fcConds, mod.Cfg.Diagnose, mod)
-			if mr != nil {
-				// SAT — checker fails (condition is satisfiable)
-				if !fc.Sat() {
-					break
-				}
-			} else {
-				// UNSAT — checker passes
-				fc.Unsat()
-			}
-		}
+		SmallModelClauses(combined, finalConds, mod.Cfg.Diagnose, mod)
 	}
 
 	return !anyFailed(checkers)
