@@ -45,7 +45,10 @@ func (s *Solver) CheckNativeCompatSym(sym *Const) (retErr error) {
 	ctx := s.tr.Ctx
 	for i, d := range domain {
 		xtracer.Trace("TranslateSort_call callsite=check_native_compat_dom HASH canon=%s", d.Sexp())
-		zs, ok := s.LookupNative(NewConst(IvySortName(d), d), s.Sorts, "sort").(smt.Z3Sort)
+		zs, ok, err := s.tr.lookupNativeSort(IvySortName(d), d)
+		if err != nil {
+			return err
+		}
 		if !ok {
 			return fmt.Errorf("cannot interpret %s as %v: domain sort %q is uninterpreted", sym.Name, interp, d)
 		}
@@ -73,7 +76,10 @@ func (s *Solver) CheckNativeCompatSym(sym *Const) (retErr error) {
 	actual := fn(args...).ExprSort()
 	rng := SortRange(sym.CSort)
 	xtracer.Trace("TranslateSort_call callsite=check_native_compat_rng HASH canon=%s", rng.Sexp())
-	expected, ok := s.LookupNative(NewConst(IvySortName(rng), rng), s.Sorts, "sort").(smt.Z3Sort)
+	expected, ok, err := s.tr.lookupNativeSort(IvySortName(rng), rng)
+	if err != nil {
+		return err
+	}
 	if !ok {
 		return fmt.Errorf("cannot interpret %s as %v: range sort %q is uninterpreted", sym.Name, interp, rng)
 	}

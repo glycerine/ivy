@@ -1,10 +1,39 @@
 package goivy
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/glycerine/ivy/goivy/smt"
 )
+
+func TestCheckErrorsInNativeSortResolution(t *testing.T) {
+	for _, tc := range []struct{ name, diagnostic string }{
+		{"arr[missing][bool]", "unknown type: missing"},
+		{"arr[bool][missing]", "unknown type: missing"},
+		{"bv[2][3]", "bit-vector width"},
+		{"bv[0]", "bit-vector width"},
+		{"bv[1__2]", "bit-vector width"},
+		{"strbv[tag]", "bit-vector width"},
+		{"intbv[1][tag]", "bit-vector width"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			decl := "#lang ivy1.7\ntype t\ninterpret t -> " + tc.name + "\n"
+			if err := StartSourceWithConfig("unused.ivy", decl, NewConfig()); err != nil {
+				t.Fatalf("unused interpretation: %v", err)
+			}
+			src := decl + "individual x:t\nproperty x = x\n"
+			err := StartSourceWithConfig("used.ivy", src, NewConfig())
+			if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
+				t.Fatalf("got %v, want %s", err, tc.diagnostic)
+			}
+		})
+	}
+	const separatedWidth = "#lang ivy1.7\ntype t\ninterpret t -> bv[0_8]\nproperty (255:t) + (1:t) = (0:t)\n"
+	if err := StartSourceWithConfig("width.ivy", separatedWidth, NewConfig()); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // --- ArraySort creation and introspection ---
 

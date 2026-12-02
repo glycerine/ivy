@@ -90,6 +90,19 @@ func (t *Translator) LookupNative(name string, sort Sort, kind string) any {
 	return result
 }
 
+// lookupNativeSort distinguishes an abstract sort from an interpretation
+// whose component sorts or width could not be resolved.
+func (t *Translator) lookupNativeSort(name string, sort Sort) (smt.Z3Sort, bool, error) {
+	switch v := t.LookupNative(name, sort, "sort").(type) {
+	case smt.Z3Sort:
+		return v, true, nil
+	case error:
+		return smt.Z3Sort{}, false, v
+	default:
+		return smt.Z3Sort{}, false, nil
+	}
+}
+
 // SolverName maps an Ivy symbol to its Z3 name. Returns "" if the
 // symbol should be handled natively (not declared as an uninterpreted function).
 func (t *Translator) SolverName(name string, sort Sort) string {
@@ -197,8 +210,10 @@ func (t *Translator) Numeral(name string, sort Sort) (*smt.Z3Expr, error) {
 func (t *Translator) numeralValue(name string, sort Sort) (smt.Z3Expr, error) {
 	sortName := IvySortName(sort)
 
-	nativeResult := t.LookupNative(sortName, sort, "sort")
-	z3sort, isSort := nativeResult.(smt.Z3Sort)
+	z3sort, isSort, err := t.lookupNativeSort(sortName, sort)
+	if err != nil {
+		return smt.Z3Expr{}, err
+	}
 	if !isSort {
 		xtracer.Trace("TranslateSort_call callsite=numeral_to_z3 HASH canon=%s", sort.Sexp())
 		translated, err := t.TranslateSort(sort)
@@ -405,18 +420,20 @@ func (t *Translator) TranslateSort(s Sort) (smt.Z3Sort, error) {
 		}
 		// Python: s = lookup_native(us, sorts, "sort")
 
-		if result := t.LookupNative(st.Name, s, "sort"); result != nil {
-			if zs, ok := result.(smt.Z3Sort); ok {
-				xtracer.Trace("ivy_solver.py:273 uninterpretedsort() not-None from lookup_native")
-				t.cache.sorts[key] = zs
-				t.cache.sortsInv[zs.GetId()] = s
-				return zs, nil
-			}
+		zs, native, err := t.lookupNativeSort(st.Name, s)
+		if err != nil {
+			return smt.Z3Sort{}, err
+		}
+		if native {
+			xtracer.Trace("ivy_solver.py:273 uninterpretedsort() not-None from lookup_native")
+			t.cache.sorts[key] = zs
+			t.cache.sortsInv[zs.GetId()] = s
+			return zs, nil
 		}
 
 		xtracer.Trace("ivy_solver.py:270 uninterpretedsort() None from lookup_native")
 		// Python: if s == None: s = z3.DeclareSort(us.rep)
-		zs := t.Ctx.UninterpretedSort(st.Name)
+		zs = t.Ctx.UninterpretedSort(st.Name)
 		t.cache.sorts[key] = zs
 		// Python: z3_sorts_inv[get_id(s)] = us
 		t.cache.sortsInv[zs.GetId()] = s
@@ -1209,25 +1226,22 @@ func (t *Translator) translateVariable(v *LogicVariable) (smt.Z3Expr, error) {
 	}
 
 	// Python line 454: sig = lookup_native(term.sort, sorts, "sort") if sorted else S
-	var zs *smt.Z3Sort
-	if result := t.LookupNative(sortName, sort, "sort"); result != nil {
-		if zsVal, ok := result.(smt.Z3Sort); ok {
-			zs = &zsVal
-		}
+	zs, native, err := t.lookupNativeSort(sortName, sort)
+	if err != nil {
+		return smt.Z3Expr{}, err
 	}
 
 	// Python line 455-456: if sig == None: sig = term.sort.to_z3()
-	if zs == nil {
+	if !native {
 		xtracer.Trace("TranslateSort_call callsite=term_to_z3_variable HASH canon=%s", v.Sexp())
-		zsVal, err := t.TranslateSort(sort)
+		zs, err = t.TranslateSort(sort)
 		if err != nil {
 			return smt.Z3Expr{}, err
 		}
-		zs = &zsVal
 	}
 
 	// Python: res = z3.Const(sksym, sig); z3_constants[sksym] = res
-	c := t.Ctx.Const(sksym, *zs)
+	c := t.Ctx.Const(sksym, zs)
 	t.cache.consts[key] = c
 	return c, nil
 }
@@ -1561,20 +1575,17 @@ func (t *Translator) translateRawForAllRawNames(variables []*LogicVariable, body
 	for i, v := range variables {
 		sort := v.VSort
 		sortName := sortDisplayName(sort)
-		var zs *smt.Z3Sort
-		if result := t.LookupNative(sortName, sort, "sort"); result != nil {
-			if zsVal, ok := result.(smt.Z3Sort); ok {
-				zs = &zsVal
-			}
+		zs, native, err := t.lookupNativeSort(sortName, sort)
+		if err != nil {
+			return smt.Z3Expr{}, err
 		}
-		if zs == nil {
-			zsVal, err := t.TranslateSort(sort)
+		if !native {
+			zs, err = t.TranslateSort(sort)
 			if err != nil {
 				return smt.Z3Expr{}, err
 			}
-			zs = &zsVal
 		}
-		z3Var := t.Ctx.Const(v.Name, *zs)
+		z3Var := t.Ctx.Const(v.Name, zs)
 		key := NodeKey(v.Name + ":" + string(v.VSort.Sexp()))
 		old, had := t.cache.consts[key]
 		saved = append(saved, savedConst{key: key, old: old, had: had})

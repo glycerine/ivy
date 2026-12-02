@@ -241,3 +241,9 @@ Both entry points now check the joint constraints with the solver, preserve pred
 **Fixed.** A specification declaring `interpret t -> bv` passed checking with `(0:t) = (0:t)`. The compiler accepted the bare name, but the solver silently treated the type as abstract. The same problem affected bare `strbv`, `intbv`, and the unsupported `array` spelling. Go also rejected the valid interpretation `intbv[tag][4]` because it expected every parameter to be an integer.
 
 Native sort recognition now requires the bracketed bit-vector forms and recognizes Ivy’s named array syntax. `TestCheckNativeSortNames` checks the source location for five invalid declarations and proves four-bit wraparound with a tagged interpretation.
+
+## Invalid native sort parameters became abstract types
+
+**Fixed.** Go reported `OK` for `property x = x` when the type of `x` was interpreted as `arr[missing][bool]` or `bv[2][3]`. Array construction invented a sort for the undeclared name. Bit-vector lookup discarded the width conversion error and constructed an abstract sort. Python accepts the unused declaration and reports an error when the property uses it.
+
+Array construction now resolves both component names in the Ivy signature, and native sort lookup propagates invalid width and component errors. `TestCheckErrorsInNativeSortResolution` checks both array positions and three bit-vector families. It also checks the valid decimal width `0_8` by proving eight-bit wraparound.

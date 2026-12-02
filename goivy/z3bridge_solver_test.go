@@ -2425,7 +2425,9 @@ func TestZ3BridgeArraySortRoundtrip(t *testing.T) {
 	valSort := &UninterpretedSort{Name: "value"}
 	arrIvySort := &UninterpretedSort{Name: "arr[node][value]"}
 
-	// Ensure the component sorts are registered first
+	// Declare the component sorts in the Ivy signature.
+	sig.Sorts.Set("node", nodeSort)
+	sig.Sorts.Set("value", valSort)
 	_, err := tr.TranslateSort(nodeSort)
 	if err != nil {
 		t.Fatal(err)

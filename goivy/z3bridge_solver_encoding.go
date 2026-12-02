@@ -312,6 +312,10 @@ func IsSolverSort(name string) bool {
 	if _, _, ok := ParseArraySortName(name); ok {
 		return true
 	}
+	return isNativeBitVectorName(name)
+}
+
+func isNativeBitVectorName(name string) bool {
 	return strings.HasSuffix(name, "]") && (strings.HasPrefix(name, "bv[") ||
 		strings.HasPrefix(name, "strbv[") || strings.HasPrefix(name, "intbv["))
 }

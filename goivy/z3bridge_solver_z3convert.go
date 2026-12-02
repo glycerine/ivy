@@ -542,51 +542,59 @@ func (s *Solver) RangeSortClampedDiv(lb, ub, x, y smt.Z3Expr) smt.Z3Expr {
 // This represents a native Z3 operation mapped from an Ivy symbol.
 type NativeFunc func(args ...smt.Z3Expr) smt.Z3Expr
 
+// nativeBitVectorWidth reads the decimal width of a native bit-vector sort.
+// Only the final parameter of intbv determines its solver representation.
+func nativeBitVectorWidth(name string) (int, error) {
+	start := strings.IndexByte(name, '[')
+	if strings.HasPrefix(name, "intbv[") {
+		start = strings.LastIndexByte(name, '[')
+	}
+	digits := name[start+1 : len(name)-1]
+	if strings.Contains(digits, "_") {
+		for group := range strings.SplitSeq(digits, "_") {
+			if !isAllDigits(group) {
+				return 0, fmt.Errorf("invalid bit-vector width in %q", name)
+			}
+		}
+		digits = strings.ReplaceAll(digits, "_", "")
+	}
+	width, err := strconv.Atoi(digits)
+	if err != nil || width <= 0 || uint64(width) > 1<<32-1 {
+		return 0, fmt.Errorf("invalid bit-vector width in %q", name)
+	}
+	return width, nil
+}
+
 // Sorts resolves a sort interpretation name to a Z3 sort.
 // Corresponds to Python sorts() (ivy_solver.py:120).
 func (s *Solver) Sorts(name string) any {
 	xtracer.Trace("ivy_solver.py:121 sorts() ENTER name=%s", name)
 	ctx := s.tr.Ctx
-	if strings.HasPrefix(name, "bv[") && strings.HasSuffix(name, "]") {
-		width, err := strconv.Atoi(name[3 : len(name)-1])
-		if err == nil {
-			return ctx.BvSort(width)
+	if isNativeBitVectorName(name) {
+		width, err := nativeBitVectorWidth(name)
+		if err != nil {
+			return err
 		}
-		return nil
+		return ctx.BvSort(width)
 	}
-	if strings.HasPrefix(name, "arr[") && strings.HasSuffix(name, "]") {
-		if dom, rng, ok := ParseArraySortName(name); ok {
-			lookup := func(name string) Sort {
-				if sort := s.sig.Sorts.Get(name); sort != nil {
-					return sort
-				}
-				return &UninterpretedSort{Name: name}
+	if dom, rng, ok := ParseArraySortName(name); ok {
+		lookup := func(name string) (smt.Z3Sort, error) {
+			sort, err := s.sig.FindSort(name, false)
+			if err != nil {
+				return smt.Z3Sort{}, err
 			}
-			domS, rngS := lookup(dom), lookup(rng)
-			xtracer.Trace("TranslateSort_call callsite=sort_name_to_z3 HASH canon=%s", domS.Sexp())
-			domSort, err1 := s.tr.TranslateSort(domS)
-			xtracer.Trace("TranslateSort_call callsite=sort_name_to_z3 HASH canon=%s", rngS.Sexp())
-			rngSort, err2 := s.tr.TranslateSort(rngS)
-			if err1 == nil && err2 == nil {
-				return ctx.ArraySort(domSort, rngSort)
-			}
+			xtracer.Trace("TranslateSort_call callsite=sort_name_to_z3 HASH canon=%s", sort.Sexp())
+			return s.tr.TranslateSort(sort)
 		}
-		return nil
-	}
-	if strings.HasPrefix(name, "strbv[") && strings.HasSuffix(name, "]") {
-		width, err := strconv.Atoi(name[6 : len(name)-1])
-		if err == nil {
-			return ctx.BvSort(width)
+		domain, err := lookup(dom)
+		if err != nil {
+			return err
 		}
-		return nil
-	}
-	if strings.HasPrefix(name, "intbv[") && strings.HasSuffix(name, "]") {
-		idx := strings.LastIndex(name, "[")
-		width, err := strconv.Atoi(name[idx+1 : len(name)-1])
-		if err == nil {
-			return ctx.BvSort(width)
+		value, err := lookup(rng)
+		if err != nil {
+			return err
 		}
-		return nil
+		return ctx.ArraySort(domain, value)
 	}
 	switch name {
 	case "nat", "int":
