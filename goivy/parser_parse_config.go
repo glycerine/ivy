@@ -25,6 +25,9 @@ func (cfg *parseConfig) setLanguageVersion(version Version) {
 		cfg.astCfg.IuCfg = NewIvyUtilsConfig()
 	}
 	SetStringVersionOn(cfg.astCfg.IuCfg, versionString(version))
+	if !cfg.nested {
+		cfg.astCfg.IuCfg.ParseErrorList = nil
+	}
 }
 
 // ParseOption configures optional behavior for the full-file LALR parser.

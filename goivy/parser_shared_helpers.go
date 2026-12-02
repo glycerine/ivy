@@ -101,7 +101,7 @@ func checkNonTemporal(x Node) Node {
 		return x
 	}
 	if HasTemporal(x) {
-		fmt.Printf("warning: non-temporal formula expected\n")
+		x.GetAstConfig().IuCfg.reportParseError(NewIvyError(x, "non-temporal formula expected"))
 	}
 	return x
 }

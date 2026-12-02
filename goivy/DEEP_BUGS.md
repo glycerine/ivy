@@ -77,3 +77,9 @@ The solver now returns the translation error, and the checker reports it to the 
 **Fixed.** With `attribute method = bmc[2]`, the checker printed a solver translation error for `invariant globally p` followed by `BOUNDED` and `OK`. Python Ivy stopped at the translation error. Both bounded and concrete checking in the browser also returned `pass`. The trace builder returned the same nil trace for a solver error as for an unsatisfiable counterexample query.
 
 Trace checking now propagates solver and model reconstruction errors. `TestBMCRejectsUntranslatableInvariant` checks the bounded CLI path, and `TestRunCheckReportsUntranslatableInvariant` checks both browser modes. With the same invariant, the rebuilt CLI identifies the error at depth zero and exits with status 1.
+
+## The parser accepted temporal operators in state formulas
+
+**Fixed.** An ordinary property with `globally p`, an axiom with `eventually p`, and an action asserting `globally p` all parsed successfully. Python Ivy reports a located error for each declaration in source order in Ivy 1.6, 1.7 and 1.8. GoIvy only printed warnings and passed the formulas to the compiler.
+
+The shared parser check records errors for the current input, including nested declarations. `TestParserRejectsTemporalOperatorsInStateFormulas` covers all three versions and valid inputs on the same configuration. `TestParserCollectsNestedAndTopLevelDiagnostics` checks ordering with a duplicate declaration. The native checker matched Python’s three diagnostic lines and exit status in all three versions.

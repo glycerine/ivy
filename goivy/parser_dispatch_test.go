@@ -25,6 +25,39 @@ func TestParseFullFileVersionsRunInOneProcess(t *testing.T) {
 	}
 }
 
+func TestParserRejectsTemporalOperatorsInStateFormulas(t *testing.T) {
+	cfg := NewAstConfig()
+	opts := []ParseOption{WithAstConfig(cfg), WithFilename("state.ivy")}
+	const source = "relation p\nproperty globally p\naxiom eventually p\naction step = { assert globally p }\n"
+	const want = "state.ivy: line 2: error: non-temporal formula expected\n" +
+		"state.ivy: line 3: error: non-temporal formula expected\n" +
+		"state.ivy: line 4: error: non-temporal formula expected"
+	for _, version := range []Version{{1, 6}, {1, 7}, {1, 8}} {
+		_, err := Parse(source, version, opts...)
+		if err == nil || err.Error() != want {
+			t.Errorf("Ivy %v diagnostics = %v, want\n%s", version, err, want)
+		}
+		valid := "relation p\nproperty p\n"
+		if version[1] >= 7 {
+			valid += "temporal property globally p\n"
+		}
+		if _, err := Parse(valid, version, opts...); err != nil {
+			t.Errorf("Ivy %v valid declarations: %v", version, err)
+		}
+	}
+}
+
+func TestParserCollectsNestedAndTopLevelDiagnostics(t *testing.T) {
+	const source = "module m = {\nproperty globally true\n}\nmodule m = {}\naxiom eventually true\n"
+	const want = "mixed.ivy: line 2: error: non-temporal formula expected\n" +
+		"mixed.ivy: error: redefining m\n" +
+		"mixed.ivy: line 5: error: non-temporal formula expected"
+	_, err := Parse(source, Version{1, 7}, WithFilename("mixed.ivy"))
+	if err == nil || err.Error() != want {
+		t.Fatalf("mixed diagnostics = %v, want\n%s", err, want)
+	}
+}
+
 func TestParseFullFileVersionsSwitchSharedAstConfig(t *testing.T) {
 	cfg := NewAstConfig()
 	v16RepeatedLabels := "axiom [same] true\nproperty [same] true"

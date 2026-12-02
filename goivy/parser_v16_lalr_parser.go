@@ -25,9 +25,8 @@ func ParseFullV16(input string, version Version, opts ...ParseOption) (*ParseRes
 	if !lex.nested {
 		expandAutoInstances(lex.accum)
 	}
-	if len(lex.accum.errors) > 0 {
-		// Python: if error_list: raise iu.ErrorList(error_list)
-		return nil, parseErrorsResult(lex.accum.errors)
+	if err := cfg.astCfg.IuCfg.collectedParseErrors(); err != nil {
+		return nil, err
 	}
 	result := lex.accum.toResult()
 	xtracer.Trace("parser.Parse EXIT decls=%d", len(result.Decls))

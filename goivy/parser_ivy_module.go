@@ -67,7 +67,6 @@ type ivyAccum struct {
 	merkle              MerkleState               // rolling Merkle hash of declared AST nodes
 	astCfg              *AstConfig                // per-parse AST config (replaces globals)
 	filename            string                    // Python: iu.filename used by ParseError.__repr__
-	errors              []*ParseError             // Python: module-level error_list
 }
 
 // --- ast.Node interface for ivyAccum ---
@@ -318,8 +317,15 @@ func (m *ivyAccum) declareAllowRedef(decl Node, allowRedef bool) {
 }
 
 func (m *ivyAccum) reportError(err *ParseError) {
+	if m.astCfg == nil {
+		m.astCfg = NewAstConfig()
+	}
+	m.astCfg.IuCfg.reportParseError(err)
+}
+
+func (cfg *IvyUtilsConfig) reportParseError(err error) {
 	xtracer.Trace("parser.report_error ENTER")
-	m.errors = append(m.errors, err)
+	cfg.ParseErrorList = append(cfg.ParseErrorList, err)
 }
 
 // newRedefiningParseError is Python's Redefining(name, lineno, orig_lineno):
@@ -354,9 +360,22 @@ func newRedefiningParseError(filename, name string, lineno, origLineno Location)
 // error_list: each error's repr on its own line.
 type ParseErrorList struct {
 	Errs []*ParseError
+	// Mixed and semantic diagnostics retain their Python IvyError formatting.
+	diagnostics []error
+	filename    string
 }
 
 func (l *ParseErrorList) Error() string {
+	if len(l.diagnostics) != 0 {
+		parts := make([]string, len(l.diagnostics))
+		for i, err := range l.diagnostics {
+			parts[i] = err.Error()
+			if _, syntax := err.(*ParseError); !syntax && l.filename != "" {
+				parts[i] = l.filename + ": " + parts[i]
+			}
+		}
+		return strings.Join(parts, "\n")
+	}
 	parts := make([]string, len(l.Errs))
 	for i, e := range l.Errs {
 		parts[i] = e.Error()
@@ -374,6 +393,22 @@ func parseErrorsResult(errs []*ParseError) error {
 		return errs[0]
 	}
 	return &ParseErrorList{Errs: errs}
+}
+
+func (cfg *IvyUtilsConfig) collectedParseErrors() error {
+	if len(cfg.ParseErrorList) == 0 {
+		return nil
+	}
+	var syntax []*ParseError
+	for _, err := range cfg.ParseErrorList {
+		if e, ok := err.(*ParseError); ok {
+			syntax = append(syntax, e)
+		}
+	}
+	if len(syntax) == len(cfg.ParseErrorList) {
+		return parseErrorsResult(syntax)
+	}
+	return &ParseErrorList{Errs: syntax, diagnostics: cfg.ParseErrorList}
 }
 
 // toResult converts the accumulator into a ParseResult.

@@ -28,9 +28,9 @@ func TestDeclareAllowRedefSuppressesImportedDefinitionConflictLikePython(t *test
 	acc.declare(decl)
 	acc.declareAllowRedef(decl, true)
 
-	if len(acc.errors) != 0 {
+	if len(cfg.IuCfg.ParseErrorList) != 0 {
 		var msgs []string
-		for _, err := range acc.errors {
+		for _, err := range cfg.IuCfg.ParseErrorList {
 			msgs = append(msgs, err.Error())
 		}
 		t.Fatalf("allow_redef recorded errors: %s", strings.Join(msgs, "; "))

@@ -339,6 +339,9 @@ func SourceFile(filename string, mod *Module, sig *Sig, kwargs map[string]interf
 		}
 	})
 	if outerErr != nil {
+		if list, ok := outerErr.(*ParseErrorList); ok {
+			list.filename = filename
+		}
 		return outerErr
 	}
 	xtracer.Trace("init.SourceFile EXIT file=%s", filename)
@@ -379,6 +382,9 @@ func SourceString(filename, source string, mod *Module, sig *Sig, kwargs map[str
 		}
 	})
 	if outerErr != nil {
+		if list, ok := outerErr.(*ParseErrorList); ok {
+			list.filename = filename
+		}
 		return outerErr
 	}
 	xtracer.Trace("init.SourceFile EXIT file=%s", filename)
