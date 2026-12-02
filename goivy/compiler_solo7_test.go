@@ -7,8 +7,28 @@ package goivy
 //   - Concept handler uses GetRelationSortWithTerm
 
 import (
+	"strings"
 	"testing"
 )
+
+func TestSourceStringPropagatesIsolateErrors(t *testing.T) {
+	for _, tc := range []struct{ name, source, isolate, message string }{
+		{"invalid component", "property [claim] false\nisolate component = this with missing\n", "component", "missing is not an object"},
+		{"missing isolate", "property [claim] false\n", "absent", "undefined isolate: absent"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mod := New()
+			mod.Cfg.Isolate = tc.isolate
+			err := SourceString("isolate.ivy", "#lang ivy1.7\n"+tc.source, mod, mod.Sig, nil)
+			if err == nil || !strings.Contains(err.Error(), tc.message) {
+				t.Errorf("source compilation returned %v, want %q", err, tc.message)
+			}
+			if len(mod.LabeledAxioms) != 0 {
+				t.Error("promoted property to an axiom after isolate creation failed")
+			}
+		})
+	}
+}
 
 // ============================================================================
 // Version guard for "this" isolate
@@ -66,6 +86,7 @@ func TestIvyCompile_VersionGuard_ExistingIsolate(t *testing.T) {
 	existing := cfg.NewIsolateDef(
 		[]Node{cfg.NewAtom("this"), cfg.NewAtom("myobj")}, 1,
 	)
+	mod.AddObject("myobj")
 	mod.Isolates.Set("this", existing)
 
 	err := IvyCompile(nil, mod, true)

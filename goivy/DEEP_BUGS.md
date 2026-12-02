@@ -137,3 +137,9 @@ The counterexample query now includes theories containing definitions and retain
 **Fixed.** An initializer set `p` to false, an exported action set it to true, and concrete checking reported that the invariant `p` held. Reversing the assignments produced a spurious failure. The browser assumed the conjectures in a pre-state and executed an environment step, bypassing the initializer.
 
 Concrete checking now builds the initialized analysis-graph state once and checks each conjecture there. `TestConcreteRunCheckUsesInitializedState` covers both verdicts and verifies the label and formula reported for the failing invariant.
+
+## Source compilation returned success after isolate construction failed
+
+**Fixed.** Requesting an undefined isolate, or naming a missing component in an isolate’s `with` clause, returned a compiled module. The compiler discarded the isolate error and promoted the module’s properties to axioms. A property of `false` therefore became a background assumption. Python stops at the isolate error.
+
+Source compilation now returns the original error before promoting properties or updating the theory. `TestSourceStringPropagatesIsolateErrors` checks both invalid inputs and the axiom list. The existing isolate-preservation fixture now declares its object, and the completeness and error-ordering tests explicitly load the module before isolate creation.

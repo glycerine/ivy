@@ -244,7 +244,7 @@ func IvyCompileWithDefined(decls []Node, defined []string, mod *Module, createIs
 			isolateName = strings.TrimSpace(mod.Cfg.Isolate)
 		}
 		if err := CreateIsolate(isolateName, mod); err != nil {
-			pp("IvyCompile: CreateIsolate warning: %v", err)
+			return err
 		}
 
 		// Python: im.module.labeled_axioms.extend(im.module.labeled_props)

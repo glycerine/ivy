@@ -18,8 +18,8 @@ func TestCheckIsolateCompletenessMatchesPython(t *testing.T) {
 		if _, err := os.Stat(fn); err != nil {
 			t.Skip(err)
 		}
-		mod, err := IvyLoadFile(fn)
-		if err != nil {
+		mod := New()
+		if err := SourceFile(fn, mod, mod.Sig, map[string]interface{}{"create_isolate": false}); err != nil {
 			t.Fatal(name, err)
 		}
 		if missing := CheckIsolateCompleteness(mod); len(missing) != 0 {
@@ -36,8 +36,8 @@ func TestCheckIsolateCompletenessPrintsLikePython(t *testing.T) {
 	if _, err := os.Stat(fn); err != nil {
 		t.Skip(err)
 	}
-	mod, err := IvyLoadFile(fn)
-	if err != nil {
+	mod := New()
+	if err := SourceFile(fn, mod, mod.Sig, map[string]interface{}{"create_isolate": false}); err != nil {
 		t.Fatal(err)
 	}
 	var missing []IsolateError

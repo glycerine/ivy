@@ -1,8 +1,6 @@
 package goivy
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -12,12 +10,8 @@ import (
 // (test/badwith1.ivy).
 func TestCreateIsolateChecksWithBeforePresentConjectures(t *testing.T) {
 	src := "#lang ivy1.7\n\nisolate foo = {\n} with xxx\n"
-	fn := filepath.Join(t.TempDir(), "badwith.ivy")
-	if err := os.WriteFile(fn, []byte(src), 0644); err != nil {
-		t.Fatal(err)
-	}
-	mod, err := IvyLoadFile(fn)
-	if err != nil {
+	mod := New()
+	if err := SourceString("badwith.ivy", src, mod, mod.Sig, map[string]interface{}{"create_isolate": false}); err != nil {
 		t.Fatal(err)
 	}
 	var cerr error
