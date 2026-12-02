@@ -283,3 +283,9 @@ Local safety now evaluates the recorded action on its predecessor, including whe
 **Fixed.** A graph ending in `assert p` reported bounded safety even when the selected path allowed `p` to be false. Go checked only the graph’s state assertions and returned immediately if there were none. Python produced a three-state counterexample for the two-step path.
 
 The bounded graph check now uses the same failure transition as the command-line checker and applies the requested history bound. `TestArtBoundedSafetyChecksLastActionOnPath` verifies the counterexample length at bounds zero, one, and two. A second path assumes `p` before abstracting its intermediate state. The counterexample disappears when the bound includes that assumption, matching Python.
+
+## An invalid state assertion disappeared during compilation
+
+**Fixed.** For Ivy 1.6 source containing `assert checkpoint -> missing`, `goivy_check` exited successfully and printed `OK`. Python reported an unknown symbol on the assertion line. Go logged the compilation error internally and continued with the assertion omitted.
+
+The compiler now returns the error with the assertion’s source location. `TestCheckerReportsInvalidStateAssertion` exercises the checker entry point with both an undeclared name and a declared relation.

@@ -13,6 +13,18 @@ type pythonARGSetupActionErrorResult struct {
 	Actions []string `json:"actions"`
 }
 
+func TestCheckerReportsInvalidStateAssertion(t *testing.T) {
+	const header = "#lang ivy1.6\nrelation p\nassert checkpoint -> "
+	const file = "state_assertion.ivy"
+	if err := StartSourceWithConfig(file, header+"missing\n", NewConfig()); err == nil ||
+		!strings.Contains(err.Error(), file+": line 3: error: unknown symbol: missing") {
+		t.Fatalf("invalid state assertion: %v", err)
+	}
+	if err := StartSourceWithConfig(file, header+"p\n", NewConfig()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestARGSetupActionCompileErrorsDoNotRegisterFallbackLikePython(t *testing.T) {
 	cmd := pythonIvyCommandForTest(t, "-O", "-c", `
 import json

@@ -605,8 +605,7 @@ func (as *ARGSetup) ProcessDecls(decls []Node) error {
 				}
 				compiled, err := as.Compiler.SortifyWithInference(args[1])
 				if err != nil {
-					pp("ARGSetup: compiling assert: %v", err)
-					continue
+					return astContextError(arg, err)
 				}
 				acfg := as.Compiler.Module.Cfg.AstCfg
 				lf := acfg.NewLabeledFormula(nil, compiled)
