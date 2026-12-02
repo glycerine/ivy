@@ -65,14 +65,18 @@ func ResortSig(sig *Sig, subs map[NodeKey]*SortRefinement) {
 		return
 	}
 	ss := sortSubsMap(subs)
-	// Resort sort entries
-	newSorts := NewInsMap[string, Sort]()
-	for _, sort := range sig.Sorts.All() {
-		newSort := LogicUtilResortSort(sort, ss)
-		newName := IvySortName(newSort)
-		newSorts.Set(newName, newSort)
+	// Remove implemented names from both tables before refining the
+	// surviving declarations, preserving their original order.
+	for _, refinement := range subs {
+		name := IvySortName(refinement.Old)
+		sig.Sorts.Delkey(name)
+		sig.Interp.Delkey(name)
 	}
-	sig.Sorts = newSorts
+	for name, sort := range sig.Sorts.All() {
+		if refined := LogicUtilResortSort(sort, ss); refined != sort {
+			sig.Sorts.Set(name, refined)
+		}
+	}
 
 	// Signature copies share symbol entries. Publish each refinement in this
 	// signature so that other isolates continue to see their own sorts.

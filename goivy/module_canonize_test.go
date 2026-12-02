@@ -215,6 +215,30 @@ func TestCanonizeTypesApplied(t *testing.T) {
 	}
 }
 
+func TestCanonizeTypesRemovesImplementedSortInterpretations(t *testing.T) {
+	mod := New()
+	source := &UninterpretedSort{Name: "source"}
+	preserved := &UninterpretedSort{Name: "preserved"}
+	target := &UninterpretedSort{Name: "target"}
+	for _, s := range []Sort{source, preserved, target} {
+		if err := mod.Sig.AddSort(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mod.Sig.Interp.Set("source", target)
+	mod.Sig.Interp.Set("preserved", "int")
+	mod.CanonizeTypes(ComputeSortRefinements(mod.Sig))
+	if got := strings.Join(mod.Sig.SortNames(), ","); got != "bool,preserved,target" {
+		t.Errorf("remaining sorts = %s, want bool,preserved,target in declaration order", got)
+	}
+	if _, ok := mod.Sig.Interp.Get2("source"); ok {
+		t.Error("removed sort source still has an interpretation")
+	}
+	if got := mod.Sig.Interp.Get("preserved"); got != "int" {
+		t.Errorf("interpretation of preserved = %v, want int", got)
+	}
+}
+
 // --- canonActionMap tests ---
 
 func TestCanonActionMapNil(t *testing.T) {

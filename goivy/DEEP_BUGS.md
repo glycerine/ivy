@@ -149,3 +149,9 @@ Source compilation now returns the original error before promoting properties or
 **Fixed.** Refining `source` to `target` in a copied module also changed the sort of `x` and the overload of `<` in the original module and another copy. Signature copies share symbol entries, and type refinement modified those entries in place. Python builds replacement entries in the signature being refined.
 
 Refinement now replaces changed entries and their overload lists in the current signature. `TestCanonizeTypesKeepsOtherIsolateSignatures` checks the ordinary symbol and overloaded relation in all three modules.
+
+## Type refinement retained obsolete interpretations and reordered declarations
+
+**Fixed.** Implementing `source` with `target` left an interpretation for the removed sort and moved `target` ahead of another sort declared earlier. Go rebuilt the sort table by inserting each replacement under its own name. Python removes implemented names from the sort and interpretation tables and preserves the order of the remaining declarations.
+
+`TestCanonizeTypesRemovesImplementedSortInterpretations` checks both tables after refinement, including a surviving native interpretation. The compiler now deletes the implemented names and updates the surviving entries in place.
