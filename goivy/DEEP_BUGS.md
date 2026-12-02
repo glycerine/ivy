@@ -217,3 +217,9 @@ Arithmetic, literals, and quantifier guards now use the exact integer limits and
 **Fixed.** Go failed to prove that `"cat"` and `"dog"` differ in a `strlit` sort, or that `"0"` equals zero in an integer sort. Term translation recognized only names starting with a digit and sent quoted literals to the solver as unconstrained constants.
 
 Term translation now uses the same literal classifier as the Ivy logic layer. `TestCheckerInterpretsQuotedLiteralsInTheirSort` checks strings, integers, bit vectors, and an uninterpreted sort in which the two names can denote the same value. Both native backends and the WebAssembly checker distinguish the concrete strings.
+
+## Unprefixed integer literals were silently read as octal
+
+**Fixed.** Go proved `(010:t) = (8:t)` over integers. Python Ivy rejects `010` as malformed and accepts `0o10` for octal eight. The Go parser also rejected valid quoted integer spellings with surrounding whitespace or Unicode decimal digits.
+
+Integer conversion now follows Ivy’s base-prefix rules for both machine-sized and arbitrary-precision values. Zero spellings such as `0_0` remain valid. `TestCheckerNativeIntegerLiteralSyntax` exercises positive and negative cases for both integers and bit vectors.

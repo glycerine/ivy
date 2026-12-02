@@ -3386,6 +3386,39 @@ func TestCheckerInterpretsQuotedLiteralsInTheirSort(t *testing.T) {
 	}
 }
 
+func TestCheckerNativeIntegerLiteralSyntax(t *testing.T) {
+	for _, tc := range []struct {
+		native, literal, decimal string
+	}{
+		{"int", "010", ""},
+		{"bv[8]", "0_1", ""},
+		{"int", "01111111111111111111111111111111111", ""},
+		{"int", `"-010"`, ""},
+		{"int", "00", "0"},
+		{"int", "0_0", "0"},
+		{"bv[8]", "0o10", "8"},
+		{"int", `" +0b_101 "`, "5"},
+		{"int", `"١٢"`, "12"},
+		{"int", `"٠xF"`, "15"},
+		{"int", `"０xＦ"`, ""},
+	} {
+		t.Run(tc.native+"/"+tc.literal, func(t *testing.T) {
+			other := tc.decimal
+			if other == "" {
+				other = tc.literal
+			}
+			src := fmt.Sprintf("#lang ivy1.7\ntype t\ninterpret t -> %s\nproperty (%s:t) = (%s:t)\n", tc.native, tc.literal, other)
+			err := StartSourceWithConfig("integer_literal.ivy", src, NewConfig())
+			if tc.decimal != "" && err != nil {
+				t.Fatal(err)
+			}
+			if tc.decimal == "" && (err == nil || !strings.Contains(err.Error(), "cannot parse numeral")) {
+				t.Fatalf("got %v, want an invalid numeral error", err)
+			}
+		})
+	}
+}
+
 func TestCheckWideNativeNumerals(t *testing.T) {
 	const declarations = "#lang ivy1.7\ntype word\ninterpret word -> bv[128]\n" +
 		"type number\ninterpret number -> int\ntype fraction\ninterpret fraction -> real\n"

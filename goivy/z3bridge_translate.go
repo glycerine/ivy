@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/glycerine/ivy/goivy/smt"
 	"github.com/glycerine/ivy/goivy/xtracer"
@@ -243,6 +245,26 @@ func numeralText(name string) string {
 
 func nativeIntegerNumeral(ctx *smt.Z3Context, name string, sort smt.Z3Sort) (smt.Z3Expr, error) {
 	digits := numeralText(name)
+	if digits != name {
+		// Python int(text, 0) accepts whitespace and Unicode decimal
+		// digits in quoted Ivy literals. Leave string values untouched.
+		digits = strings.Map(asciiDecimalDigit, strings.TrimSpace(digits))
+	}
+	unsigned := digits
+	if len(unsigned) > 0 && (unsigned[0] == '+' || unsigned[0] == '-') {
+		unsigned = unsigned[1:]
+	}
+	if len(unsigned) > 1 && unsigned[0] == '0' {
+		switch unsigned[1] {
+		case 'b', 'B', 'o', 'O', 'x', 'X':
+		default:
+			// Go infers octal here. Ivy permits only zero without a
+			// base prefix, including spellings such as 00 and 0_0.
+			if strings.Trim(unsigned, "0_") != "" {
+				return smt.Z3Expr{}, fmt.Errorf("cannot parse numeral %q: %w", name, strconv.ErrSyntax)
+			}
+		}
+	}
 	value, err := strconv.ParseInt(digits, 0, 64)
 	if err == nil {
 		return ctx.IntValOfSort(value, sort), nil
@@ -253,6 +275,18 @@ func nativeIntegerNumeral(ctx *smt.Z3Context, name string, sort smt.Z3Sort) (smt
 		}
 	}
 	return smt.Z3Expr{}, fmt.Errorf("cannot parse numeral %q: %w", name, err)
+}
+
+func asciiDecimalDigit(r rune) rune {
+	if r < utf8.RuneSelf || !unicode.IsDigit(r) {
+		return r
+	}
+	// Unicode encodes decimal digits in consecutive groups of ten.
+	first := r
+	for unicode.IsDigit(first - 1) {
+		first--
+	}
+	return '0' + (r-first)%10
 }
 
 // NewTranslator creates a Translator that owns its own private cache
