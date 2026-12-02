@@ -289,3 +289,9 @@ The bounded graph check now uses the same failure transition as the command-line
 **Fixed.** For Ivy 1.6 source containing `assert checkpoint -> missing`, `goivy_check` exited successfully and printed `OK`. Python reported an unknown symbol on the assertion line. Go logged the compilation error internally and continued with the assertion omitted.
 
 The compiler now returns the error with the assertion’s source location. `TestCheckerReportsInvalidStateAssertion` exercises the checker entry point with both an undeclared name and a declared relation.
+
+## Compiled state assertions lost their target state
+
+**Fixed.** Ivy 1.6’s `assert checkpoint -> p` compiled with an empty label. Local safety consequently marked an unconstrained `checkpoint` state safe. Bounded safety applied the assertion even at a different state. Python preserves `checkpoint`, finds the local failure there, and accepts the unrelated state.
+
+The compiler now retains the parser’s label atom. Local checking and assertion collection resolve it by name, and bounded checking skips assertions for other states. `TestGraphSafetyMatchesCompiledStateAssertionLabel` compiles the source and checks both state labels.

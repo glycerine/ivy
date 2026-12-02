@@ -1305,6 +1305,37 @@ func TestArtCheckSafetySatisfiedAssertion(t *testing.T) {
 	}
 }
 
+func TestGraphSafetyMatchesCompiledStateAssertionLabel(t *testing.T) {
+	mod, err := IvyFromString("#lang ivy1.6\nrelation p\nassert checkpoint -> p\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(mod.Assertions) != 1 {
+		t.Fatalf("compiled %d state assertions", len(mod.Assertions))
+	}
+	if got := mod.Assertions[0].LabelName(); got != "checkpoint" {
+		t.Errorf("compiled assertion label = %q", got)
+	}
+	ag := NewAnalysisGraph(mod)
+	for _, label := range []string{"checkpoint", "elsewhere"} {
+		state := testState(mod)
+		state.Label = label
+		ag.Add(state, nil)
+		wantMatch := label == "checkpoint"
+		if result := ag.CheckSafety(true, state); result.Safe == wantMatch || result.Err != nil {
+			t.Errorf("local safety at %s: %+v", label, result)
+		}
+		if clauses := GetStateAssertions(true, ArtToInterpState(state), mod); (clauses != nil) != wantMatch {
+			t.Errorf("state assertions at %s: %v", label, clauses)
+		}
+		if !wantMatch {
+			if result := ag.CheckBoundedSafety(state, nil); !result.Safe || result.Err != nil {
+				t.Errorf("unrelated bounded safety at %s: %+v", label, result)
+			}
+		}
+	}
+}
+
 func TestArtGetHistoryWithPredecessor(t *testing.T) {
 	ag := testGraph()
 	registerAction(ag, "act")

@@ -393,18 +393,7 @@ func EvalStateOrder(checkPrecond bool, lhs, rhs Node, mod *Module) (bool, error)
 // the precondition is violated.
 // See also the file 'goivy/already_applied_plans/PRECOND_CHECK.md'.
 func CheckStateAssertion(checkPrecond bool, state *InterpState, assertion *LabeledFormula) bool {
-	if state.Label == "" {
-		return true
-	}
-	// Check if the assertion's label matches the state's label
-	if assertion.Label == nil {
-		return true
-	}
-	labelSym, ok := assertion.Label.(*Const)
-	if !ok {
-		return true
-	}
-	if state.Label != labelSym.Name {
+	if state.Label == "" || state.Label != assertion.LabelName() {
 		return true
 	}
 	// Evaluate the RHS and check ordering
@@ -428,14 +417,7 @@ func GetStateAssertions(checkPrecond bool, state *InterpState, mod *Module) *Cla
 	}
 	res := TrueClauses(nil)
 	for _, assertion := range mod.Assertions {
-		if assertion.Label == nil {
-			continue
-		}
-		labelSym, ok := assertion.Label.(*Const)
-		if !ok {
-			continue
-		}
-		if state.Label == labelSym.Name {
+		if state.Label == assertion.LabelName() {
 			rhsState, err := EvalAssertRhs(checkPrecond, assertion.Formula, state.Domain)
 			if err != nil {
 				continue

@@ -1492,7 +1492,7 @@ func (ag *AnalysisGraph) CheckSafety(checkPrecond bool, state *State) *SafetyRes
 // as the error condition, then checks failure of the final action on the path.
 func (ag *AnalysisGraph) CheckBoundedSafety(state *State, bound *int) *SafetyResult {
 	for _, lf := range ag.Assertions {
-		if lf.Formula == nil {
+		if lf.Formula == nil || (lf.Label != nil && lf.LabelName() != state.Label) {
 			continue
 		}
 		// Error condition is the negation of the assertion.

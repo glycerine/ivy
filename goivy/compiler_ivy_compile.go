@@ -608,10 +608,7 @@ func (as *ARGSetup) ProcessDecls(decls []Node) error {
 					return astContextError(arg, err)
 				}
 				acfg := as.Compiler.Module.Cfg.AstCfg
-				lf := acfg.NewLabeledFormula(nil, compiled)
-				if labeled, ok := arg.(*LabeledFormula); ok {
-					lf.Label = labeled.Label
-				}
+				lf := acfg.NewLabeledFormula(args[0], compiled)
 				mod.Assertions = append(mod.Assertions, lf)
 			}
 		case *IsolateDecl:
