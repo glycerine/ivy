@@ -221,12 +221,18 @@ func (tc *TacticsContext) ImpliedFacts(premise *Clauses, factsToCheck []*Clauses
 // GetDiagram returns the diagram (abstract state representation) for a goal.
 // Python tactics_api.py:323-333 get_diagram(goal, weaken=False).
 func (tc *TacticsContext) GetDiagram(goal *ProofGoal, weaken bool) *ProofGoal {
+	diagram, _ := tc.GetDiagramWithError(goal, weaken)
+	return diagram
+}
+
+// GetDiagramWithError distinguishes an unsatisfiable goal from a solver failure.
+func (tc *TacticsContext) GetDiagramWithError(goal *ProofGoal, weaken bool) (*ProofGoal, error) {
 	if goal == nil {
-		return nil
+		return nil, nil
 	}
 	node, ok := goal.Node.(*State)
 	if !ok || node == nil {
-		return nil
+		return nil, nil
 	}
 
 	// Python: axioms = _ivy_interp.background_theory()
@@ -255,11 +261,11 @@ func (tc *TacticsContext) GetDiagram(goal *ProofGoal, weaken bool) *ProofGoal {
 		true,
 	)
 	if err != nil || d == nil {
-		return nil
+		return nil, err
 	}
 
 	// Python: return goal_at_arg_node(d, goal.node)
-	return GoalAtArgNode(d.ToFormula(), node)
+	return GoalAtArgNode(d.ToFormula(), node), nil
 }
 
 // RefineOrReverse attempts to refine or reverse a goal.
@@ -582,7 +588,10 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 			beforeLen := t.TC.Goals.Len()
 			beforeTop := currentGoal
 			beforeClauses := proofGoalNodeClausesKey(currentGoal)
-			dgGoal := t.TC.GetDiagram(currentGoal, false)
+			dgGoal, err := t.TC.GetDiagramWithError(currentGoal, false)
+			if err != nil {
+				return false, err
+			}
 			if dgGoal == nil {
 				break
 			}
@@ -674,7 +683,10 @@ type PushDiagram struct {
 func (t *PushDiagram) Name() string { return "PushDiagram" }
 
 func (t *PushDiagram) Apply(goal *ProofGoal) (bool, error) {
-	dg := t.TC.GetDiagram(goal, t.Weaken)
+	dg, err := t.TC.GetDiagramWithError(goal, t.Weaken)
+	if err != nil {
+		return false, err
+	}
 	if dg != nil {
 		t.TC.PushGoal(dg)
 	}

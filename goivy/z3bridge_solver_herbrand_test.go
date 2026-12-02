@@ -1,10 +1,47 @@
 package goivy
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/glycerine/ivy/goivy/smt"
 )
+
+func TestModelExtractionReportsTranslationErrors(t *testing.T) {
+	sig := NewSig()
+	sort := &UninterpretedSort{Name: "t"}
+	sig.Interp.Set("t", "int")
+	s := NewSolverFromSig(sig, nil)
+	defer s.Close()
+	bad := FormulaToClauses(&Eq{T1: NewConst("0xfz", sort), T2: NewConst("0", sort)}, nil)
+	for _, tc := range []struct {
+		name string
+		get  func() (*Clauses, error)
+	}{
+		{"model facts", func() (*Clauses, error) { return s.ClausesModelToClauses(bad, nil) }},
+		{"diagram", func() (*Clauses, error) { return s.ClausesModelToDiagram(bad, nil, nil) }},
+		{"implied diagram clauses", func() (*Clauses, error) {
+			return s.ClausesModelToDiagramFull(TrueClauses(nil), nil, bad, nil, nil, false, true, false)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := tc.get()
+			if got != nil || err == nil || !strings.Contains(err.Error(), "cannot parse numeral") {
+				t.Fatalf("model clauses = %v, error = %v", got, err)
+			}
+		})
+	}
+	if got, err := s.ClausesModelToClauses(FalseClauses(nil), nil); got != nil || err != nil {
+		t.Fatalf("unsatisfiable constraints: model clauses = %v, error = %v", got, err)
+	}
+	mod := NewWithSig(sig)
+	tc := NewTacticsContext(nil, mod)
+	push := &PushDiagram{TC: tc}
+	applied, err := push.Apply(GoalAtArgNode(bad.ToFormula(), NewState(mod, TrueClauses(nil))))
+	if applied || err == nil || !strings.Contains(err.Error(), "cannot parse numeral") || tc.TopGoal() != nil {
+		t.Fatalf("push invalid diagram: applied = %v, error = %v, top goal = %v", applied, err, tc.TopGoal())
+	}
+}
 
 func TestHerbrandNumericValuesRoundTrip(t *testing.T) {
 	for _, tc := range []struct{ native, value string }{

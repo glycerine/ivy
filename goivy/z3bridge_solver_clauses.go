@@ -166,9 +166,9 @@ func (s *Solver) ClausesModelToDiagramFull(
 
 	// Get model
 	combined := AndClausesTyped(clauses, axioms)
-	h := s.ModelIfNone(combined, implied, model)
-	if h == nil {
-		return nil, nil
+	h, err := s.modelIfNone(combined, implied, model)
+	if err != nil || h == nil {
+		return nil, err
 	}
 
 	// Extract model facts (always use upclose=true for diagrams, matching Python)
@@ -244,10 +244,9 @@ func (s *Solver) ClausesModelToDiagramFull(
 	}
 
 	// Filter redundant facts
-	var err error
 	res, err = s.FilterRedundantFacts(res, axioms)
 	if err != nil {
-		return res, nil
+		return nil, err
 	}
 
 	// Weakening via unsat core

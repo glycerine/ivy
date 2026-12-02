@@ -434,7 +434,15 @@ func InteractiveUpdr(tc *goivy.TacticsContext) iter.Seq[webui.FrontEndOperation]
 				//         options = OrderedDict()
 				//         for c in simplify_clauses(dg.formula).conjuncts():
 				//             options[str(c)] = c
-				dg := tc.GetDiagram(currentGoal, false)
+				dg, err := tc.GetDiagramWithError(currentGoal, false)
+				if err != nil || dg == nil {
+					message := "No model satisfies the diagram goal."
+					if err != nil {
+						message = err.Error()
+					}
+					yield(&webui.ShowModal{Title: "Error", Children: []webui.Widget{&webui.LatexWidget{Text: message}}})
+					return
+				}
 				dgClauses := goivy.SimplifyClauses(goivy.FormulaToClauses(dg.Formula, nil))
 				options := webui.NewOrderedMap()
 				for _, c := range dgClauses.Fmlas {

@@ -290,6 +290,12 @@ func CaseConjectureGoalCore(state *InterpState, clauses *Clauses) (*Clauses, err
 //
 // Corresponds to Python's diagram() in ivy_interp.py.
 func Diagram(state *InterpState, clauses *Clauses, implied *Clauses, extraAxioms *Clauses, weaken, upwardClose bool) *Clauses {
+	diag, _ := DiagramWithError(state, clauses, implied, extraAxioms, weaken, upwardClose)
+	return diag
+}
+
+// DiagramWithError distinguishes unsatisfiable states from model extraction errors.
+func DiagramWithError(state *InterpState, clauses *Clauses, implied *Clauses, extraAxioms *Clauses, weaken, upwardClose bool) (*Clauses, error) {
 	axioms := state.Domain.BackgroundTheory(state.InScope)
 	if extraAxioms != nil {
 		axioms = AndClausesTyped(axioms, extraAxioms)
@@ -304,11 +310,7 @@ func Diagram(state *InterpState, clauses *Clauses, implied *Clauses, extraAxioms
 	if implied == nil {
 		implied = FalseClauses(nil)
 	}
-	diag, err := slv.ClausesModelToDiagramFull(clauses, isSkolem, implied, nil, axioms, weaken, true, upwardClose)
-	if err != nil || diag == nil {
-		return nil
-	}
-	return diag
+	return slv.ClausesModelToDiagramFull(clauses, isSkolem, implied, nil, axioms, weaken, true, upwardClose)
 }
 
 // ---------------------------------------------------------------------------

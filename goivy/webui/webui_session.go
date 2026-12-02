@@ -1790,14 +1790,15 @@ func (s *Session) diagramClausesForGraphLocked(w *GraphWidget, parentState *goiv
 		if reverseClauses.IsFalse() || strings.EqualFold(strings.TrimSpace(g.ReverseResult[1]), "false") {
 			return nil, true, nil
 		}
-		return goivy.Diagram(
+		diagram, err := goivy.DiagramWithError(
 			goivy.ArtToInterpState(parentState),
 			reverseClauses,
 			nil,
 			parentClauses,
 			false,
 			false,
-		), true, nil
+		)
+		return diagram, true, err
 	}
 	goalClauses, err := conceptGraphGoalClauses(w, parentState)
 	if err != nil {
@@ -1806,14 +1807,15 @@ func (s *Session) diagramClausesForGraphLocked(w *GraphWidget, parentState *goiv
 	if goalClauses.IsFalse() || strings.EqualFold(strings.TrimSpace(g.State), "false") {
 		return nil, false, nil
 	}
-	return goivy.Diagram(
+	diagram, err := goivy.DiagramWithError(
 		goivy.ArtToInterpState(parentState),
 		goalClauses,
 		nil,
 		nil,
 		false,
 		false,
-	), false, nil
+	)
+	return diagram, false, err
 }
 
 func (s *Session) applyDiagramClausesToConceptGraphLocked(w *GraphWidget, dgm *goivy.Clauses) error {
@@ -2311,7 +2313,7 @@ func (s *Session) diagramReversedConceptGoalLocked(w *GraphWidget, outcome *pdrR
 	if w == nil || w.G() == nil || outcome == nil || outcome.parentState == nil || outcome.clauses == nil {
 		return "cannot_diagram", "Cannot diagram the current PDR goal."
 	}
-	dgm := goivy.Diagram(
+	dgm, err := goivy.DiagramWithError(
 		goivy.ArtToInterpState(outcome.parentState),
 		outcome.clauses,
 		nil,
@@ -2319,10 +2321,17 @@ func (s *Session) diagramReversedConceptGoalLocked(w *GraphWidget, outcome *pdrR
 		false,
 		false,
 	)
+	if err != nil {
+		return "error", err.Error()
+	}
 	if dgm == nil {
 		_ = w.Backtrack()
 		if retryParent, _ := w.G().ParentState.(*goivy.State); retryParent != nil {
-			if retryDgm, _, retryErr := s.diagramClausesForGraphLocked(w, retryParent); retryErr == nil && retryDgm != nil {
+			retryDgm, _, retryErr := s.diagramClausesForGraphLocked(w, retryParent)
+			if retryErr != nil {
+				return "error", retryErr.Error()
+			}
+			if retryDgm != nil {
 				if applyErr := s.applyDiagramClausesToConceptGraphLocked(w, retryDgm); applyErr != nil {
 					return "error", applyErr.Error()
 				}

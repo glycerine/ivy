@@ -9,6 +9,20 @@ import (
 	"testing"
 )
 
+func TestPDRDiagramReportsInvalidGoal(t *testing.T) {
+	mod := goivy.New()
+	sort := &goivy.UninterpretedSort{Name: "word"}
+	mod.Sig.Interp.Set("word", "int")
+	bad := goivy.FormulaToClauses(&goivy.Eq{T1: goivy.NewConst("0xfz", sort), T2: goivy.NewConst("0", sort)}, nil)
+	parent := goivy.NewState(mod, goivy.TrueClauses(nil))
+	w := NewGraphWidget(StandardGraph(nil, parent))
+	s := &Session{CompiledModule: mod}
+	status, message := s.diagramReversedConceptGoalLocked(w, &pdrReverseOutcome{parentState: parent, clauses: bad})
+	if status != "error" || !strings.Contains(message, "cannot parse numeral") {
+		t.Fatalf("diagram returned %q, %q", status, message)
+	}
+}
+
 func TestReverseJoinSelectsReachablePDRBranch(t *testing.T) {
 	mod := goivy.New()
 	p := goivy.NewConst("p", goivy.Boolean)

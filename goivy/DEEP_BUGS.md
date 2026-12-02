@@ -265,3 +265,9 @@ Cardinality now uses the same width conversion as the solver and reports `-1` wh
 **Fixed.** The trace formatter treated `18446744073709551616 < 18446744073709551617` as false and suppressed a model equation that disagreed with the numerical ordering. It also considered the two distinct integers equal. Both conversions had overflowed to the largest machine integer.
 
 Trace reduction compares normalized decimal digits directly for ordering and equality. Successor tests use arbitrary precision when required. `TestTraceReducesWideNumericalComparisons` checks the three operations and verifies that the disagreeing model equation stays visible.
+
+## Diagram translation failures were reported as vacuous goals
+
+**Fixed.** Asking for model facts or a diagram of an integer equation containing `0xfz` returned an empty result with no error. The browser reported a vacuous goal and backtracked. The diagram tactic claimed success without pushing a goal. A malformed implied constraint also disappeared during diagram generation.
+
+Model extraction now propagates translation errors and inconclusive solver results through the proof tactics and browser. `TestModelExtractionReportsTranslationErrors` checks the model, diagram, implied constraint, and tactic paths alongside a genuinely unsatisfiable control. `TestPDRDiagramReportsInvalidGoal` checks the browser outcome.

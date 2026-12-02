@@ -1686,7 +1686,11 @@ func (s *Solver) ClausesModelToClausesWithModelAndHerbrand(
 		}
 		h = NewHerbrandModel(s, model.Solver, model.Model, vocab)
 	} else {
-		h = s.ModelIfNone(clauses, nil, nil)
+		var err error
+		h, err = s.modelIfNone(clauses, nil, nil)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 	if h == nil {
 		return nil, nil, nil // unsat

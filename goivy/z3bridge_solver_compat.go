@@ -259,9 +259,14 @@ func (s *Solver) GetArgRange(model *HerbrandModel, x *Const) []Expr {
 // simultaneously, matching Python's model_if_none (ivy_solver.py:1135-1161).
 // The implied parameter is negated and added to the solver (not conjoined).
 func (s *Solver) ModelIfNone(clauses *Clauses, implied *Clauses, model *HerbrandModel) *HerbrandModel {
+	h, _ := s.modelIfNone(clauses, implied, model)
+	return h
+}
+
+func (s *Solver) modelIfNone(clauses *Clauses, implied *Clauses, model *HerbrandModel) (*HerbrandModel, error) {
 	xtracer.Trace("ivy_solver.py:1238 model_if_none() ENTER")
 	if model != nil {
-		return model
+		return model, nil
 	}
 
 	z3solver := s.newZ3Solver()
@@ -269,7 +274,7 @@ func (s *Solver) ModelIfNone(clauses *Clauses, implied *Clauses, model *Herbrand
 	// Add main clauses
 	zc, err := s.ClausesToZ3(clauses)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	z3solver.Assert(zc)
 
@@ -277,7 +282,7 @@ func (s *Solver) ModelIfNone(clauses *Clauses, implied *Clauses, model *Herbrand
 	if implied != nil {
 		zi, err := s.NotClausesToZ3(implied)
 		if err != nil {
-			return nil
+			return nil, err
 		}
 		z3solver.Assert(zi)
 	}
@@ -301,15 +306,21 @@ func (s *Solver) ModelIfNone(clauses *Clauses, implied *Clauses, model *Herbrand
 			sc := SortSizeConstraint(sort, sortSize)
 			zsc, err := s.formulaToZ3(sc)
 			if err != nil {
-				continue
+				z3solver.Pop()
+				return nil, err
 			}
 			z3solver.Assert(zsc)
 		}
-		if s.checkZ3(z3solver) != smt.Unsat {
+		result, err := s.decideZ3(z3solver)
+		if err != nil {
+			z3solver.Pop()
+			return nil, err
+		}
+		if result == smt.Sat {
 			m := z3solver.Model()
 			if m == nil {
 				z3solver.Pop()
-				return nil
+				return nil, fmt.Errorf("solver returned sat but no model")
 			}
 			// Collect vocabulary
 			symSet := clauses.Symbols()
@@ -326,13 +337,13 @@ func (s *Solver) ModelIfNone(clauses *Clauses, implied *Clauses, model *Herbrand
 			}
 			h := NewHerbrandModel(s, z3solver, m, vocab)
 			z3solver.Pop()
-			return h
+			return h, nil
 		}
 		z3solver.Pop()
 
 		// Safety: if no uninterpreted sorts, don't loop
 		if len(uninterpSorts) == 0 {
-			return nil
+			return nil, nil
 		}
 	}
 }
