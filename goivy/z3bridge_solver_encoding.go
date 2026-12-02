@@ -13,16 +13,7 @@ import (
 // CeilLog2 returns the ceiling of log base 2 of n.
 func Z3CeilLog2(n int) int {
 	xtracer.Trace("ivy_solver.py:1714 ceillog2() ENTER n=%d", n)
-	if n <= 1 {
-		return 0
-	}
-	bits := 0
-	vals := 1
-	for vals < n {
-		bits++
-		vals *= 2
-	}
-	return bits
+	return MCCeilLog2(n)
 }
 
 // BinEnc encodes a number m in n bits as a list of boolean values.

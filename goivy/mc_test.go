@@ -3,7 +3,9 @@ package goivy
 import (
 	"errors"
 	"fmt"
+	"math"
 	"math/rand"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -894,6 +896,33 @@ func TestCeilLog2(t *testing.T) {
 		if got != c.expect {
 			t.Errorf("CeilLog2(%d) = %d, want %d", c.n, got, c.expect)
 		}
+	}
+}
+
+func TestMCWidthOfLargeFiniteRange(t *testing.T) {
+	// The cardinality fits in int, but the next power of two does not.
+	upper := strconv.Itoa(math.MaxInt - 1)
+	s := &RangeSort{Name: "index", Lb: NumeralBound{Value: "0"}, Ub: NumeralBound{Value: upper}}
+	width, err := GetEncodingBits(s, nil)
+	if err != nil || width != strconv.IntSize-1 {
+		t.Errorf("range upper bound %s: width=%d, error=%v", upper, width, err)
+	}
+}
+
+func TestFiniteEncodingWidthsNearMachineLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		width func(int) int
+	}{{"solver", Z3CeilLog2}, {"encoder", ceilLog2}} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := (1 << (strconv.IntSize - 3)) + 1
+			if got := tc.width(n); got != strconv.IntSize-2 {
+				t.Errorf("width for %d values = %d, want %d", n, got, strconv.IntSize-2)
+			}
+			if got := tc.width(math.MaxInt); got != strconv.IntSize-1 {
+				t.Errorf("width for %d values = %d, want %d", math.MaxInt, got, strconv.IntSize-1)
+			}
+		})
 	}
 }
 

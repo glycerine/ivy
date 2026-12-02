@@ -2,6 +2,7 @@ package goivy
 
 import (
 	"fmt"
+	"math/bits"
 	"strconv"
 	"strings"
 )
@@ -10,12 +11,10 @@ import (
 // of bits needed to represent n distinct values.
 // CeilLog2(0) = 0, CeilLog2(1) = 0, CeilLog2(2) = 1, CeilLog2(3) = 2, etc.
 func MCCeilLog2(n int) int {
-	bits, vals := 0, 1
-	for vals < n {
-		bits++
-		vals *= 2
+	if n <= 1 {
+		return 0
 	}
-	return bits
+	return bits.Len(uint(n - 1))
 }
 
 // GetEncodingBits returns the number of bits needed to binary-encode values

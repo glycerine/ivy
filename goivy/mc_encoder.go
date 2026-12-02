@@ -2,7 +2,6 @@ package goivy
 
 import (
 	"fmt"
-	"math"
 	"math/big"
 	"regexp"
 	"strconv"
@@ -614,10 +613,7 @@ func (e *Encoder) ConstructorIndex(sym *Const) (int, int) {
 
 // ceilLog2 returns ceil(log2(n)), minimum 1.
 func ceilLog2(n int) int {
-	if n <= 1 {
-		return 1
-	}
-	return int(math.Ceil(math.Log2(float64(n))))
+	return max(1, MCCeilLog2(n))
 }
 
 // getEncodingBits returns the number of bits needed to encode a sort's values.

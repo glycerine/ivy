@@ -529,3 +529,9 @@ Wide bit-vector traces now decode into an arbitrary-precision integer. Small wor
 **Fixed.** The checker accepted `bmc[1]junk[3]` and ran a one-step check without the requested unroll parameter. Its method parser stopped at the first character outside a bracketed number and ignored the remainder. Python's subscript parser rejects the malformed name.
 
 BMC now uses the shared integer-subscript parser and validates the method name and parameter count. `TestCheckerRejectsTrailingTextInBMCMethod` exercises three previously accepted suffixes through the isolate checker.
+
+## Computing the encoding width of a large finite sort could loop forever
+
+**Fixed.** A range with a representable cardinality near the machine integer limit hung in the width calculation. Both the MC and Z3 helpers repeatedly doubled an integer, which eventually wrapped to zero. A third helper used a floating-point logarithm and rounded down just above a large power of two.
+
+All three helpers now derive the width from the integer bit length of the largest index. `TestMCWidthOfLargeFiniteRange` and `TestFiniteEncodingWidthsNearMachineLimit` cover the range, solver, and encoder paths at these boundaries.
