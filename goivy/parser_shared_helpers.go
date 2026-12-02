@@ -3,6 +3,7 @@ package goivy
 import (
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/glycerine/ivy/goivy/xtracer"
@@ -286,7 +287,7 @@ func parserFreshDecls(cfg *AstConfig, decls []Node) []Node {
 }
 
 // parseNativequote parses a native code block and extracts backtick references.
-func parseNativequote(cfg *AstConfig, raw string) (string, []Node) {
+func parseNativequote(cfg *AstConfig, raw string, loc Location) (string, []Node) {
 	xtracer.Trace("parser.parse_nativequote ENTER")
 	s := raw
 	if len(s) >= 6 && strings.HasPrefix(s, "<<<") && strings.HasSuffix(s, ">>>") {
@@ -294,25 +295,14 @@ func parseNativequote(cfg *AstConfig, raw string) (string, []Node) {
 	}
 	fields := strings.Split(s, "`")
 	var bqs []Node
-	for idx, f := range fields {
-		if idx%2 == 1 {
-			if f == "this" {
-				bqs = append(bqs, cfg.NewAtom("this"))
-			} else {
-				bqs = append(bqs, cfg.NewAtom(f))
-			}
-		}
+	for i := 1; i < len(fields); i += 2 {
+		loc.Line += strings.Count(fields[i-1], "\n")
+		ref := cfg.NewAtom(fields[i])
+		ref.SetLineno(loc)
+		bqs = append(bqs, ref)
+		fields[i] = strconv.Itoa(i / 2)
 	}
-	var parts []string
-	for idx, f := range fields {
-		if idx%2 == 0 {
-			parts = append(parts, f)
-		} else {
-			parts = append(parts, fmt.Sprintf("%d", idx/2))
-		}
-	}
-	text := strings.Join(parts, "`")
-	return text, bqs
+	return strings.Join(fields, "`"), bqs
 }
 
 // methcall matches Python methcall(lhs, rhs).

@@ -1,6 +1,30 @@
 package goivy
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
+
+func TestNativeTemplateFieldLocations(t *testing.T) {
+	const body = "relation p\n<<< impl\n`p`\n\n\"`absent`\"\n>>>\n"
+	for _, version := range []Version{{1, 6}, {1, 7}, {1, 8}} {
+		result, err := Parse(body, version, WithFilename("native.ivy"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		decl := firstDeclOf[*NativeDecl](t, result.Decls)
+		args := decl.Args()[0].Args()
+		for i, line := range []int{3, 5} {
+			if loc := args[2+i].GetLineno(); loc.Line != line || loc.Filename != "native.ivy" {
+				t.Errorf("Ivy %v, field %d: location %v, want native.ivy line %d", version, i, loc, line)
+			}
+		}
+	}
+	err := StartSourceWithConfig("native.ivy", "#lang ivy1.7\n"+body, NewConfig())
+	if err == nil || !strings.Contains(err.Error(), "native.ivy: line 6: error: absent") {
+		t.Fatalf("compiler diagnostic: %v", err)
+	}
+}
 
 func TestParserNativeQuoteTextUsesNativeCode(t *testing.T) {
 	typeSrc := "type idx = {0..3}\ntype vec\ninterpret vec -> <<< primitive std::vector<`idx`> >>>"

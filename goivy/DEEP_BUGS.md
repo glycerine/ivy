@@ -313,3 +313,9 @@ Both forms now use the same field-resolution rule and propagate compilation erro
 **Fixed.** The graph’s bounded checker and the interpreter’s history solver each produced a model for `0 = 1` on a one-bit vector. Both created histories without the owning module, so the solver saw an abstract type on which the two named constants could coincide.
 
 Graph construction, interpreter histories, and action decomposition now retain the module when creating a history. `TestHistoryUsesModuleSortInterpretations` checks that both entry points reject one-bit `0 = 1` and find a model for the wraparound equality `0 = 2`.
+
+## Native template errors pointed to the start of the block
+
+**Fixed.** An undeclared symbol on line six of a multiline native template produced a diagnostic on line three. The shared parser created its field references without source locations, so the compiler could only identify the enclosing declaration.
+
+The version-specific grammars now pass the token location to the shared parser, which records the line of each reference. `TestNativeTemplateFieldLocations` checks two fields across all three language versions and the source line in the checker diagnostic. The 26 parser trace events for a valid two-field template matched Python and the prior Go parser.

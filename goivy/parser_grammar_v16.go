@@ -1867,7 +1867,7 @@ parser16default:
 		{
 			xtracer.Trace("parser.p_top_nativequote ENTER (top)")
 			parser16VAL.accum = parser16Dollar[1].accum
-			text, bqs := parseNativequote(parser16Acfg(parser16lex), parser16Dollar[2].tok.Val)
+			text, bqs := parseNativequote(parser16Acfg(parser16lex), parser16Dollar[2].tok.Val, tok16Lineno(parser16lex.(*parser16LexAdapter), parser16Dollar[2].tok))
 			label := newLabel(parser16Acfg(parser16lex), "native")
 			defnArgs := append([]Node{label, parser16Acfg(parser16lex).NewNativeCode(text)}, bqs...)
 			defn := parser16Acfg(parser16lex).NewNativeDef(defnArgs)
@@ -2161,7 +2161,7 @@ parser16default:
 //line parser_grammar_v16.y:887
 		{
 			xtracer.Trace("parser.p_topseq_lcb_nativequote_rcb ENTER (topseq)")
-			text, bqs := parseNativequote(parser16Acfg(parser16lex), parser16Dollar[2].tok.Val)
+			text, bqs := parseNativequote(parser16Acfg(parser16lex), parser16Dollar[2].tok.Val, tok16Lineno(parser16lex.(*parser16LexAdapter), parser16Dollar[2].tok))
 			args := append([]Node{parser16Acfg(parser16lex).NewNativeCode(text)}, bqs...)
 			na := parser16Acfg(parser16lex).NewNativeAction(args...)
 			na.SetLineno(tok16Lineno(parser16lex.(*parser16LexAdapter), parser16Dollar[2].tok))
@@ -2348,7 +2348,7 @@ parser16default:
 //line parser_grammar_v16.y:1052
 		{
 			xtracer.Trace("parser.p_oper_nativequote ENTER (oper)")
-			text, bqs := parseNativequote(parser16Acfg(parser16lex), parser16Dollar[1].tok.Val)
+			text, bqs := parseNativequote(parser16Acfg(parser16lex), parser16Dollar[1].tok.Val, tok16Lineno(parser16lex.(*parser16LexAdapter), parser16Dollar[1].tok))
 			elems := append([]Node{parser16Acfg(parser16lex).NewNativeCode(text)}, bqs...)
 			nt := parser16Acfg(parser16lex).NewNativeType(elems...)
 			nt.SetLineno(tok16Lineno(parser16lex.(*parser16LexAdapter), parser16Dollar[1].tok))
@@ -3364,7 +3364,7 @@ parser16default:
 //line parser_grammar_v16.y:1980
 		{
 			xtracer.Trace("parser.p_defnrhs_nativequote ENTER (defnrhs)")
-			text, bqs := parseNativequote(parser16Acfg(parser16lex), parser16Dollar[1].tok.Val)
+			text, bqs := parseNativequote(parser16Acfg(parser16lex), parser16Dollar[1].tok.Val, tok16Lineno(parser16lex.(*parser16LexAdapter), parser16Dollar[1].tok))
 			elems := append([]Node{parser16Acfg(parser16lex).NewNativeCode(text)}, bqs...)
 			ne := parser16Acfg(parser16lex).NewNativeExpr(elems)
 			ne.SetLineno(tok16Lineno(parser16lex.(*parser16LexAdapter), parser16Dollar[1].tok))
