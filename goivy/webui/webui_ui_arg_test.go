@@ -438,6 +438,32 @@ func TestTryConjectureNilAG(t *testing.T) {
 	}
 }
 
+func TestBrowserChecksCustomConjecturesAndProperties(t *testing.T) {
+	s := NewSession(goivy.NewConfig(), "typed-goals")
+	src := "#lang ivy1.7\ntype node = {a,b}\nrelation seen(X:node)\naxiom seen(a)\naxiom ~seen(b)\ninvariant seen(a)\n"
+	if err := s.LoadFileContent("typed.ivy", []byte(src)); err != nil {
+		t.Fatal(err)
+	}
+	s.AG.AddInitialState(nil, nil)
+	s.syncARGToGraph()
+	s.AGUI.SetMode(ModeBounded)
+	ui := NewIvyUI()
+	ui.Mod = s.CompiledModule
+	for _, tc := range []struct {
+		query          string
+		counterexample bool
+	}{{"seen(b)", true}, {"~seen(b)", false}} {
+		result, err := s.AGUI.TryConjectureResult(0, tc.query)
+		if err != nil || result.Reachable != tc.counterexample {
+			t.Errorf("conjecture %q: result=%v, error=%v", tc.query, result, err)
+		}
+		err = ui.TryProperty(tc.query)
+		if tc.counterexample && err != nil || !tc.counterexample && (err == nil || !strings.Contains(err.Error(), "property holds")) {
+			t.Errorf("property %q: expected counterexample=%t, got %v", tc.query, tc.counterexample, err)
+		}
+	}
+}
+
 // --- Stub 13: TryRememberedGraph ---
 
 func TestTryRememberedGraphEmpty(t *testing.T) {

@@ -499,3 +499,9 @@ The interpreter now uses the module's clause translation for the shared premise 
 **Fixed.** The satisfiability and implication calls exposed by the REPL allowed a natural-number individual to be negative and a `{2..5}` individual to exceed 5. The same errors occurred with free variables. Direct queries translated those values as unconstrained Z3 integers.
 
 The solver now asserts the bounds for referenced symbols and free variables alongside each query. It leaves free variables shared between the premise and conclusion and skips the extra translation when the signature has no bounded sorts. `TestDirectSolverQueriesRespectIvySortBounds` checks valid and impossible assignments through both operations.
+
+## Browser proof commands rejected custom conjectures and properties
+
+**Fixed.** In a module with the axiom `~seen(b)`, trying either `seen(b)` or `~seen(b)` as a custom conjecture or property stopped at a syntax-tree type assertion. Neither command reached the solver. Selecting a conjecture already stored in the module bypassed the faulty path.
+
+Both proof commands now use the module-aware Boolean formula compiler used by graph BMC. `TestBrowserChecksCustomConjecturesAndProperties` verifies that each command finds a counterexample for the first query and recognizes the second as true.

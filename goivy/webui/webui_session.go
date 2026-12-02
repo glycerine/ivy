@@ -4358,7 +4358,7 @@ func (s *Session) ArgNodeAction(nodeID, action string, args map[string]interface
 			err = stateErr
 			break
 		}
-		fExpr, parseErr := parseBMCErrorConditionString(errCond, ui.AG.Domain)
+		fExpr, parseErr := compileBooleanFormula(errCond, ui.AG.Domain, "error condition")
 		if parseErr != nil {
 			err = parseErr
 			break

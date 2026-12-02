@@ -2553,13 +2553,9 @@ func (ui *AnalysisGraphUI) resolveConjectureFormula(conjecture string) (goivy.Ex
 			}
 		}
 	}
-	fmla, parseErr := goivy.ToFormula(conjecture)
-	if parseErr != nil {
-		return nil, goivy.Location{}, "", fmt.Errorf("parse conjecture: %w", parseErr)
-	}
-	fExpr, ok := fmla.(goivy.Expr)
-	if !ok {
-		return nil, goivy.Location{}, "", fmt.Errorf("conjecture is not a logic expression")
+	fExpr, err := compileBooleanFormula(selected, ui.AG.Domain, "conjecture")
+	if err != nil {
+		return nil, goivy.Location{}, "", err
 	}
 	return fExpr, goivy.Location{}, goivy.PrettyFmla(fExpr), nil
 }
@@ -2704,7 +2700,7 @@ func (ui *AnalysisGraphUI) BMC(nodeID int, errCond string, bound int) (*WebUIAna
 	if err != nil {
 		return nil, err
 	}
-	fExpr, parseErr := parseBMCErrorConditionString(errCond, ui.AG.Domain)
+	fExpr, parseErr := compileBooleanFormula(errCond, ui.AG.Domain, "error condition")
 	if parseErr != nil {
 		return nil, parseErr
 	}
@@ -2757,13 +2753,9 @@ func (ui *IvyUI) TryProperty(propText string) error {
 	if ui.Mod == nil {
 		return fmt.Errorf("no module loaded")
 	}
-	fmla, parseErr := goivy.ToFormula(propText)
-	if parseErr != nil {
-		return fmt.Errorf("parse property: %w", parseErr)
-	}
-	fExpr, ok := fmla.(goivy.Expr)
-	if !ok {
-		return fmt.Errorf("property is not a logic expression")
+	fExpr, err := compileBooleanFormula(propText, ui.Mod, "property")
+	if err != nil {
+		return err
 	}
 	conj := goivy.FormulaToClauses(fExpr, nil)
 	dual := goivy.DualClauses(conj, nil, nil)
