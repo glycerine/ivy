@@ -1677,6 +1677,45 @@ func (t *Translator) translateQuantifierWithConstraints(isForall bool, variables
 
 // --- Convenience functions ---
 
+// Direct queries leave free variables as shared solver constants. Apply Ivy's
+// bounds to these witnesses and to the ranges of all symbols in the query.
+func (t *Translator) addQuerySortBounds(solver *smt.Z3Solver, formulas ...Expr) error {
+	bounded := false
+	for _, interpretation := range t.s.sig.Interp.All() {
+		if _, ok := interpretation.(*RangeSort); ok || interpretation == "nat" {
+			bounded = true
+			break
+		}
+	}
+	if !bounded {
+		return nil
+	}
+	query := &LogicAnd{Terms: formulas}
+	symbolBounds, err := t.s.typeConstraints(UsedSymbolsInOrderAst(query))
+	if err != nil {
+		return err
+	}
+	for _, bound := range symbolBounds {
+		solver.Assert(bound)
+	}
+	vars := FreeVariablesList(query)
+	zvars := make([]smt.Z3Expr, len(vars))
+	for i, v := range vars {
+		zvars[i], err = t.TranslateVar(v)
+		if err != nil {
+			return err
+		}
+	}
+	varBounds, err := t.quantConstraints(vars, zvars)
+	if err != nil {
+		return err
+	}
+	for _, bound := range varBounds {
+		solver.Assert(bound)
+	}
+	return nil
+}
+
 // Implies checks if f1 implies f2 using Z3.
 // Returns true if f1 => f2 is valid (i.e., f1 && !f2 is unsatisfiable).
 func (t *Translator) Implies(f1, f2 Expr) (bool, error) {
@@ -1692,6 +1731,9 @@ func (t *Translator) Implies(f1, f2 Expr) (bool, error) {
 	s := t.newZ3Solver()
 	s.Assert(zf1)
 	s.Assert(t.Ctx.Not(zf2))
+	if err := t.addQuerySortBounds(s, f1, f2); err != nil {
+		return false, err
+	}
 
 	result := s.Check()
 	switch result {
@@ -1757,6 +1799,9 @@ func (t *Translator) IsSat(f Expr) (smt.Z3CheckResult, error) {
 	}
 	s := t.newZ3Solver()
 	s.Assert(zf)
+	if err := t.addQuerySortBounds(s, f); err != nil {
+		return smt.Unknown, err
+	}
 	return s.Check(), nil
 }
 

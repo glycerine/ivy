@@ -493,3 +493,9 @@ Both operations now use the same dual-clause construction as Python. `TestSolver
 **Fixed.** For a natural-number individual `n`, the interpreter marked both `~(n < 0)` and `n = 0` undecided. It tested implications through a raw translator that omitted the type constraint on `n` and built a fresh solver context per conjecture.
 
 The interpreter now uses the module's clause translation for the shared premise and each negated conjecture. It checks each obligation independently on one solver. `TestUndecidedConjecturesRespectNaturalSortBounds` verifies that only `n = 0` remains undecided.
+
+## Direct solver queries admitted values outside their Ivy sort
+
+**Fixed.** The satisfiability and implication calls exposed by the REPL allowed a natural-number individual to be negative and a `{2..5}` individual to exceed 5. The same errors occurred with free variables. Direct queries translated those values as unconstrained Z3 integers.
+
+The solver now asserts the bounds for referenced symbols and free variables alongside each query. It leaves free variables shared between the premise and conclusion and skips the extra translation when the signature has no bounded sorts. `TestDirectSolverQueriesRespectIvySortBounds` checks valid and impossible assignments through both operations.

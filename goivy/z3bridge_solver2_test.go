@@ -9,6 +9,42 @@ import (
 	"github.com/glycerine/ivy/goivy/smt"
 )
 
+func TestDirectSolverQueriesRespectIvySortBounds(t *testing.T) {
+	for _, tc := range []struct{ interpretation, impossible, possible string }{
+		{"nat", "n < 0", "n = 1"},
+		{"{2..5}", "5 < n", "n = 3"},
+	} {
+		t.Run(tc.interpretation, func(t *testing.T) {
+			mod, err := IvyFromString("#lang ivy1.7\ntype count\ninterpret count -> " + tc.interpretation + "\nindividual n:count\ninvariant n = 0\n")
+			if err != nil {
+				t.Fatal(err)
+			}
+			compiler := NewCompiler(mod.Sig, mod)
+			solver := NewSolver(mod, nil)
+			defer solver.Close()
+			for _, test := range []struct {
+				formula string
+				sat     bool
+			}{
+				{tc.impossible, false}, {tc.possible, true},
+				{strings.ReplaceAll(tc.impossible, "n", "(X:count)"), false},
+				{strings.ReplaceAll(tc.possible, "n", "(X:count)"), true},
+			} {
+				f, err := compiler.ToFormula(test.formula)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if sat, err := solver.IsSat(f); err != nil || sat != test.sat {
+					t.Errorf("IsSat(%s)=%t, error=%v, want %t", test.formula, sat, err, test.sat)
+				}
+				if implied, err := solver.Implies(True, &LogicNot{Body: f}); err != nil || implied == test.sat {
+					t.Errorf("Implies(true, ~(%s))=%t, error=%v, want %t", test.formula, implied, err, !test.sat)
+				}
+			}
+		})
+	}
+}
+
 // ============================================================
 // Phase 1: Quantifier Bound Constraints (7.3.1)
 // ============================================================
