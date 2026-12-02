@@ -796,7 +796,8 @@ func (s *Solver) lookupBuiltinFunc(name string, isRelation bool) NativeFunc {
 		}
 	case "-":
 		return func(args ...smt.Z3Expr) smt.Z3Expr {
-			if len(args) == 2 {
+			// Python my_minus subtracts its first two arguments for any arity above one.
+			if len(args) >= 2 {
 				return s.z3pySub(args[0], args[1])
 			}
 			if len(args) == 1 {

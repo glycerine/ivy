@@ -449,11 +449,8 @@ func CreateIsolate(iso string, mod *Module) error {
 	// Python line 1911: slv.check_compat()
 	// Check native interpretations of symbols for compatibility.
 	xtracer.Trace("check.CreateIsolate before_check_compat")
-	if mod.Sig != nil {
-		errs := CheckCompatStatic(mod.Sig)
-		for _, err := range errs {
-			fmt.Printf("warning: %v\n", err)
-		}
+	if err := checkIsolateNativeCompat(mod); err != nil {
+		return err
 	}
 	xtracer.Trace("check.CreateIsolate after_check_compat")
 	traceInitAfter(mod, "after_check_compat")

@@ -59,6 +59,43 @@ property [claim] `
 	}
 }
 
+func TestIsolateValidatesNativeOperatorSignatures(t *testing.T) {
+	for _, tc := range []struct {
+		name, dom, rng, decl, op, use, diagnostic string
+	}{
+		{"same width", "bv[2]", "bv[2]", "function f(X:d,Y:d):r", "+", "f(x,x) = f(x,x)", ""},
+		{"wrong width", "bv[2]", "bv[8]", "function f(X:d,Y:d):r", "+", "f(x,x) = f(x,x)", "range sort r=BitVec(8) does not match BitVec(2)"},
+		{"mixed operands", "bv[2]", "bv[8]", "function f(X:d,Y:r):d", "bvand", "f(x,y) = f(x,y)", "cannot interpret f as bvand"},
+		{"abstract domain", "", "int", "function f(X:d,Y:d):r", "+", "f(x,x) = f(x,x)", "domain sort"},
+		{"abstract range", "int", "", "function f(X:d,Y:d):r", "+", "f(x,x) = f(x,x)", "range sort"},
+		{"wrong arity", "int", "int", "function f(X:d):r", "+", "f(x) = f(x)", "argument"},
+		{"unary minus", "int", "int", "function f(X:d):r", "-", "f(x) = f(x)", ""},
+		{"arithmetic relation", "bv[2]", "int", "relation f(X:d,Y:d)", "+", "f(x,x) | ~f(x,x)", "relation"},
+		{"comparison range", "bv[2]", "int", "relation f(X:d,Y:d)", "<", "f(x,x) | ~f(x,x)", "range sort"},
+		{"string domain", "strlit", "strlit", "function f(X:d,Y:d):r", "+", "f(x,x) = f(x,x)", "domain sort"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "#lang ivy1.7\ntype d\ntype r\n"
+			if tc.dom != "" {
+				src += "interpret d -> " + tc.dom + "\n"
+			}
+			if tc.rng != "" {
+				src += "interpret r -> " + tc.rng + "\n"
+			}
+			src += tc.decl + "\ninterpret f -> " + tc.op + "\nindividual x:d\nindividual y:r\ninvariant " + tc.use + "\n"
+			mod := New()
+			err := SourceString("native_signature.ivy", src, mod, mod.Sig, nil)
+			if tc.diagnostic == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
+				t.Fatalf("got %v, want an error about %s", err, tc.diagnostic)
+			}
+		})
+	}
+}
+
 func TestBitVectorSyntaxAndVariadicConcat(t *testing.T) {
 	const filename = "test_vectors/bitvector_syntax.ivy"
 	source, err := os.ReadFile(filename)

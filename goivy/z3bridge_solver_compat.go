@@ -5,6 +5,7 @@ package goivy
 
 import (
 	"fmt"
+	"iter"
 
 	"github.com/glycerine/ivy/goivy/smt"
 	"github.com/glycerine/ivy/goivy/xtracer"
@@ -20,88 +21,66 @@ func (s *Solver) CheckNativeCompatSym(sym *Const) (retErr error) {
 	if s.sig == nil {
 		return nil
 	}
-	if !IsFunctionSort(sym.CSort) {
-		return nil // non-function sorts are always compatible
-	}
-	fs, ok := sym.CSort.(*LogicFunctionSort)
-	if !ok {
+	interp, explicit := s.sig.Interp.Get2(sym.Name)
+	if !explicit {
 		return nil
 	}
-
-	// Python wraps the entire native invocation in try/except:
-	//   except Exception as e:
-	//       raise IvyError(None, 'cannot interpret {} as {}: {}'.format(sym, sig.interp[sym.name], e))
-	//
 	defer func() {
 		if r := recover(); r != nil {
-			interpName := ""
-			if s.sig != nil {
-				if interp, ok := s.sig.Interp.Get2(sym.Name); ok {
-					interpName = fmt.Sprintf("%v", interp)
-				}
-			}
-			retErr = fmt.Errorf("recovered panic: cannot interpret %s as %s: %v", sym.Name, interpName, r)
-			// however, we want to show the origin of errors, not hide them.
-			// so we turn this off during development. We might activate
-			// it later. So retain the panic.
-			alwaysPrintf("%v\nstack=\n%v\n", retErr, stack())
-			panic(retErr)
+			retErr = fmt.Errorf("cannot interpret %s as %v: %v", sym.Name, interp, r)
 		}
 	}()
 
-	for _, d := range fs.Domain() {
-		if err := checkSortCompat(s.sig, d); err != nil {
-			return fmt.Errorf("symbol %s: domain sort %s: %w", sym.Name, d, err)
-		}
+	table, kind := s.Functions, "function"
+	if IsRelationalSort(sym.CSort) {
+		table, kind = s.Relations, "relation"
 	}
-	if err := checkSortCompat(s.sig, fs.Range()); err != nil {
-		return fmt.Errorf("symbol %s: range sort %s: %w", sym.Name, fs.Range(), err)
-	}
-
-	// Check native interpretation compatibility by invoking LookupNative
-	var table func(string) any
-	var kind string
-	if _, isBool := fs.Range().(*BooleanSort); isBool {
-		table = s.Relations
-		kind = "relation"
-	} else {
-		table = s.Functions
-		kind = "function"
-	}
-	result := s.LookupNative(sym, table, kind)
-	if result == nil {
-		return nil // no native interpretation
-	}
-	nf, ok := result.(NativeFunc)
-	if !ok {
-		return nil // not a callable
+	fn, ok := s.LookupNative(sym, table, kind).(NativeFunc)
+	if !ok || fn == nil {
+		return fmt.Errorf("%v is not a supported Z3 %s", interp, kind)
 	}
 
-	// Create dummy Z3 args and invoke
+	domain := SortDomain(sym.CSort)
+	args := make([]smt.Z3Expr, len(domain))
 	ctx := s.tr.Ctx
-	args := make([]smt.Z3Expr, fs.Arity())
-	for i, d := range fs.Domain() {
+	for i, d := range domain {
 		xtracer.Trace("TranslateSort_call callsite=check_native_compat_dom HASH canon=%s", d.Sexp())
-		zs, err := s.tr.TranslateSort(d)
-		if err != nil {
-			return fmt.Errorf("symbol %s: cannot translate domain sort %d: %w", sym.Name, i, err)
+		zs, ok := s.LookupNative(NewConst(IvySortName(d), d), s.Sorts, "sort").(smt.Z3Sort)
+		if !ok {
+			return fmt.Errorf("cannot interpret %s as %v: domain sort %q is uninterpreted", sym.Name, interp, d)
 		}
-		args[i] = ctx.Const(fmt.Sprintf("__compat_check_%d", i), zs)
+		// Python casts the numeral "0" to each domain sort before calling
+		// the operator. Only arithmetic and bit-vector sorts support it.
+		switch zs.Kind() {
+		case smt.SortInt, smt.SortReal, smt.SortBV:
+			args[i] = ctx.Const(fmt.Sprintf("__compat_check_%d", i), zs)
+		default:
+			return fmt.Errorf("cannot interpret %s as %v: cannot cast a numeral to domain sort %s", sym.Name, interp, d)
+		}
 	}
-	nfResult := nf(args...)
-
-	// Check result sort matches declared range
-	xtracer.Trace("TranslateSort_call callsite=check_native_compat_rng HASH canon=%s", fs.Range().Sexp())
-	expectedSort, err := s.tr.TranslateSort(fs.Range())
-	if err != nil {
-		return nil // can't check
+	arityOK := len(args) == 2
+	switch interp {
+	case "concat", "-":
+		arityOK = len(args) >= 1
+	case "bvnot":
+		arityOK = len(args) == 1
+	case "arrupd":
+		arityOK = len(args) == 3
 	}
-	resultSort := nfResult.ExprSort()
-	if resultSort.Kind() != expectedSort.Kind() {
-		return fmt.Errorf("symbol %s: native interpretation returns sort %s but expected %s",
-			sym.Name, resultSort.String(), expectedSort.String())
+	if !arityOK {
+		return fmt.Errorf("cannot interpret %s as %v: wrong number of arguments (%d)", sym.Name, interp, len(args))
 	}
-
+	actual := fn(args...).ExprSort()
+	rng := SortRange(sym.CSort)
+	xtracer.Trace("TranslateSort_call callsite=check_native_compat_rng HASH canon=%s", rng.Sexp())
+	expected, ok := s.LookupNative(NewConst(IvySortName(rng), rng), s.Sorts, "sort").(smt.Z3Sort)
+	if !ok {
+		return fmt.Errorf("cannot interpret %s as %v: range sort %q is uninterpreted", sym.Name, interp, rng)
+	}
+	if !expected.Equal(actual) {
+		return fmt.Errorf("cannot interpret %s as %v: range sort %s=%s does not match %s",
+			sym.Name, interp, rng, s.tr.z3SortPythonString(expected), s.tr.z3SortPythonString(actual))
+	}
 	return nil
 }
 
@@ -147,59 +126,67 @@ func checkSortCompat(sig *Sig, s Sort) error {
 	return nil
 }
 
+// interpretedSymbols yields each explicitly interpreted symbol and overload in
+// declaration order, skipping entries that interpret a sort.
+func interpretedSymbols(sig *Sig) iter.Seq[*Const] {
+	return func(yield func(*Const) bool) {
+		if sig == nil {
+			return
+		}
+		for name := range sig.Interp.All() {
+			entry, ok := sig.Symbols.Get2(name)
+			if !ok {
+				continue
+			}
+			if entry.Union == nil {
+				if !yield(NewConst(name, entry.Sort)) {
+					return
+				}
+				continue
+			}
+			for _, sort := range entry.Union.Sorts {
+				if !yield(NewConst(name, sort)) {
+					return
+				}
+			}
+		}
+	}
+}
+
+func checkIsolateNativeCompat(mod *Module) error {
+	xtracer.Trace("ivy_solver.py:374 check_compat() ENTER")
+	var solver *Solver
+	for sym := range interpretedSymbols(mod.Sig) {
+		if solver == nil {
+			solver = NewSolver(mod, mod.Cfg.SolverOpts)
+			defer solver.Close()
+		}
+		if err := solver.CheckNativeCompatSym(sym); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // CheckCompat checks interpreted symbols in the signature for native compatibility.
-// Python iterates sig.interp (not sig.symbols), so we do the same.
 func (s *Solver) CheckCompat() []error {
 	xtracer.Trace("ivy_solver.py:374 check_compat() ENTER")
 	var errs []error
-	if s.sig == nil {
-		return nil
-	}
-	for name := range s.sig.Interp.All() {
-		entry, ok := s.sig.Symbols.Get2(name)
-		if !ok {
-			continue
-		}
-		// Handle UnionSort (polymorphic symbols)
-		if entry.Union != nil {
-			for _, sort := range entry.Union.Sorts {
-				sym := NewConst(name, sort)
-				if err := s.CheckNativeCompatSym(sym); err != nil {
-					errs = append(errs, err)
-				}
-			}
-		} else {
-			sym := NewConst(name, entry.Sort)
-			if err := s.CheckNativeCompatSym(sym); err != nil {
-				errs = append(errs, err)
-			}
+	for sym := range interpretedSymbols(s.sig) {
+		if err := s.CheckNativeCompatSym(sym); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	return errs
 }
 
-// CheckCompatStatic is the old static version for backward compatibility.
-// Python iterates sig.interp (not sig.symbols), so we do the same.
+// CheckCompatStatic checks sort names without invoking the native operators.
 func CheckCompatStatic(sig *Sig) []error {
 	xtracer.Trace("ivy_solver.py:374 check_compat() ENTER")
 	var errs []error
-	for name := range sig.Interp.All() {
-		entry, ok := sig.Symbols.Get2(name)
-		if !ok {
-			continue
-		}
-		if entry.Union != nil {
-			for _, sort := range entry.Union.Sorts {
-				sym := NewConst(name, sort)
-				if err := CheckNativeCompatSymStatic(sig, sym); err != nil {
-					errs = append(errs, err)
-				}
-			}
-		} else {
-			sym := NewConst(name, entry.Sort)
-			if err := CheckNativeCompatSymStatic(sig, sym); err != nil {
-				errs = append(errs, err)
-			}
+	for sym := range interpretedSymbols(sig) {
+		if err := CheckNativeCompatSymStatic(sig, sym); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	return errs

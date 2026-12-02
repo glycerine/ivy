@@ -454,12 +454,14 @@ def check_native_compat_sym(sym):
 #            print "check_native_compat_sym: {} {}".format(sym,thing)
             z3args = []
             for ds in sym.sort.dom:
+                if __debug__: xtracer.trace("TranslateSort_call callsite=check_native_compat_dom HASH canon=%s" % ds.sexp())
                 z3sort = lookup_native(ds,sorts,"sort")
                 if z3sort == None:
                     raise iu.IvyError(None,'domain sort "{}" is uninterpreted'.format(ds))
                 z3args.append(z3sort.cast("0"))
             z3val = thing(*z3args)
             z3sort = z3val.sort()
+            if __debug__: xtracer.trace("TranslateSort_call callsite=check_native_compat_rng HASH canon=%s" % sym.sort.rng.sexp())
             ns = lookup_native(sym.sort.rng,sorts,"sort")
             if ns == None:
                 raise iu.IvyError(None,'range sort "{}" is uninterpreted'.format(sym.sort.rng))

@@ -167,3 +167,9 @@ The compiler now recognizes the same operator names. `TestCompileExplicitNativeO
 **Fixed.** Go rejected `interpret mem -> arr[idx][val]` when `idx` and `val` were declared bit-vector types. It parsed the two sort names as integer parameters, so checking stopped before the array operations reached Z3.
 
 Native sort recognition now uses the array sort parser. `TestCheckNamedNativeArraySorts` checks a read after a write and a read from an unconstrained array. Go and Python prove the first property and find a counterexample to the second.
+
+## The checker accepted incompatible native operator signatures
+
+**Fixed.** Go reported `OK` for an Ivy invariant using an addition declared to return eight bits from two-bit operands. The backend computed a two-bit value. Isolate construction checked only the sort names and treated errors as warnings. The separate compatibility check also compared only the kind of each sort, so two bit vectors of different widths appeared equal.
+
+Isolate construction now invokes each explicitly interpreted operator with typed arguments and requires its actual result sort to equal the declared range. The first error stops checking. Modules with only sort interpretations skip solver creation for this check. `TestIsolateValidatesNativeOperatorSignatures` covers valid addition and unary minus, mismatched widths, abstract sorts, argument count, and function versus relation lookup. The native and classic Z3 backends pass the regression, and Python and Go emit matching domain and range trace events.
