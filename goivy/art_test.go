@@ -1358,6 +1358,38 @@ func TestGraphActionPreconditionReportsSolverError(t *testing.T) {
 	}
 }
 
+func TestGraphActionFailureHasConcreteTransition(t *testing.T) {
+	ag := testGraph()
+	p := BoolConst("p")
+	step := NewAssertAction(p)
+	ag.Actions.Set("step", step)
+	pre := testState(ag.Domain)
+	ag.Add(pre, nil)
+	post, err := ag.Execute(false, step, pre, nil, "step")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := ag.CheckSafety(true, post)
+	if result.Safe || result.Err != nil || result.Cex == nil {
+		t.Fatalf("expected assertion failure, got %+v", result)
+	}
+	transition, ok := result.Cex.Conc.([]*Clauses)
+	if !ok || len(transition) != 2 {
+		t.Fatalf("assertion failure has concrete transition %T %v", result.Cex.Conc, result.Cex.Conc)
+	}
+	solver := NewSolver(ag.Domain, nil)
+	defer solver.Close()
+	for i, valuation := range transition {
+		if valuation == nil {
+			t.Fatalf("missing valuation at step %d", i)
+		}
+		violates, err := solver.ClausesImply(valuation, FormulaToClauses(&LogicNot{Body: p}, nil))
+		if err != nil || !violates {
+			t.Errorf("valuation %d must entail ~p, got %v, error=%v", i, valuation, err)
+		}
+	}
+}
+
 func TestArtCheckSafetySatisfiedAssertion(t *testing.T) {
 	ag := testGraph()
 	// Add an assertion that is True.

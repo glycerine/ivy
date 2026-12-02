@@ -171,7 +171,7 @@ func ApplyAction(checkPrecond bool, astNode Node, actionName string, action Acti
 			return nil, NewIvyActionFailedError(
 				astNode, actionName, action, state,
 				FormulaToClauses(af.Formula, nil),
-				af.Trace,
+				[]*Clauses{af.TransPre, af.TransPost},
 			)
 		}
 		return nil, err

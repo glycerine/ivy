@@ -427,3 +427,9 @@ If the singleton attempt fails, the model finder now checks the original constra
 **Fixed.** An initializer set every entry of `seen` to true and the only export did nothing. UPDR reported success for `seen(a)` while leaving two goals for `~seen(a)` on its stack. The refutation check used a separate solver without the module's enumeration or integer interpretations. It also treated `0 = 1` as a possible integer assignment.
 
 Refutation now checks the state, axioms and goal using the module solver. It preserves existential witnesses for open goals and propagates solver errors to the proof loop. A missing diagram for a satisfiable obligation stops the proof. `TestUPDRDischargesImpossibleEnumerationGoal` checks that a successful proof empties its stack. `TestRefutedGoalUsesIntegerInterpretation` checks integer equality, an open goal with a witness and a translation error.
+
+## An action assertion counterexample lost its concrete transition
+
+**Fixed.** Checking a graph edge containing `assert p` returned a counterexample with an empty trace. The transition code had extracted both model valuations, but the interpreter forwarded an unused legacy trace field. Python forwards the pre-state and post-state valuations from the failed action.
+
+The interpreter now carries both valuations into the graph counterexample. `TestGraphActionFailureHasConcreteTransition` checks that both exist and entail `~p` for the failing assertion.
