@@ -101,3 +101,9 @@ The BMC result and its diagnostic now count the failing transition. `TestBMCRepo
 **Fixed.** Calling `CheckFcsInState` to assume `p` and then check `p` failed. The checker skipped the assumption and queried each obligation independently. An unconstrained `p` printed both `FAIL` and `PASS` because the checker invoked a second verdict callback after the solver had already reported the result.
 
 The direct check now passes its ordered conditions to the solver in one call, as the history-based check does. `TestCheckFcsWithoutHistoryPreservesAssumptionsAndVerdicts` verifies the returned result, the failure count and the printed verdict with and without the assumption.
+
+## Axiom triggers matched different constants and equality sorts
+
+**Fixed.** The trigger `r(X,a)` fired on `r(b,c)`, and an equality trigger on sort `item` fired on an equality between terms of sort `other`. Python Ivy produced no instances for either input. GoIvy treated fixed constants as interchangeable leaves and omitted the operand-sort check before matching equalities.
+
+Matching now compares application heads and equality operand sorts before binding variables. `TestAutoInstRequiresMatchingTriggerSymbolsAndSorts` exercises both rejected matches and their accepted counterparts through axiom instantiation.

@@ -12,6 +12,33 @@ import (
 
 var tacticsTestAstCfg = NewAstConfig()
 
+func TestAutoInstRequiresMatchingTriggerSymbolsAndSorts(t *testing.T) {
+	s := &UninterpretedSort{Name: "item"}
+	other := &UninterpretedSort{Name: "other"}
+	a, b, c := NewConst("a", s), NewConst("b", s), NewConst("c", s)
+	x, _ := NewVariable("X", s)
+	y, _ := NewVariable("Y", s)
+	rs, _ := NewFunctionSort(s, s, Boolean)
+	r := NewConst("r", rs)
+	axFormula, _ := NewEq(x, a)
+	ax := tacticsTestAstCfg.NewLabeledFormula(tacticsTestAstCfg.NewAtom("ax"), axFormula)
+	for _, tc := range []struct {
+		name          string
+		pat, observed Expr
+		want          int
+	}{
+		{"different argument", MustApply(r, x, a), MustApply(r, b, c), 0},
+		{"matching argument", MustApply(r, x, a), MustApply(r, b, a), 1},
+		{"different equality sort", &Eq{T1: x, T2: y}, &Eq{T1: NewConst("k", other), T2: NewConst("l", other)}, 0},
+		{"same equality sort", &Eq{T1: x, T2: y}, &Eq{T1: a, T2: b}, 1},
+	} {
+		instances := InstantiateAxiomsFromTriggers(New(), []Expr{tc.observed}, []TriggerAxiom{{Triggers: []Expr{tc.pat}, Axiom: ax}})
+		if len(instances) != tc.want {
+			t.Errorf("%s: got %d axiom instances, want %d", tc.name, len(instances), tc.want)
+		}
+	}
+}
+
 // testPC creates a minimal ProofChecker with a module.Config for testing.
 func testPC() *ProofChecker {
 	mod := New()

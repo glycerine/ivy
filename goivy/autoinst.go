@@ -2,9 +2,7 @@
 // Port of Python ivy_auto_inst.py (trigger-based eager instantiation).
 package goivy
 
-import (
-	"fmt"
-)
+import "reflect"
 
 // --- Pattern matching for trigger instantiation ---
 
@@ -18,32 +16,19 @@ func PatternMatch(pat, expr Expr, mp map[string]Expr) bool {
 		mp[v.Name] = expr
 		return true
 	}
-	if app, ok := pat.(*Apply); ok {
-		eapp, ok := expr.(*Apply)
-		if !ok {
+	if head := IvyNodeRep(pat); head != nil {
+		exprHead := IvyNodeRep(expr)
+		if exprHead == nil || !head.Equal(exprHead) {
 			return false
 		}
-		if !app.Func.Equal(eapp.Func) {
-			return false
-		}
-		if len(app.Terms) != len(eapp.Terms) {
-			return false
-		}
-		for i := range app.Terms {
-			if !PatternMatch(app.Terms[i], eapp.Terms[i], mp) {
-				return false
-			}
-		}
-		return true
-	}
-	if IsQuantifier(pat) {
+	} else if IsQuantifier(pat) || reflect.TypeOf(pat) != reflect.TypeOf(expr) {
 		return false
 	}
-	if fmt.Sprintf("%T", pat) != fmt.Sprintf("%T", expr) {
-		return false
-	}
-	if eq, ok := expr.(*Eq); ok {
-		peq := pat.(*Eq)
+	if peq, ok := pat.(*Eq); ok {
+		eq := expr.(*Eq)
+		if !SortEqual(peq.T1.NodeSort(), eq.T1.NodeSort()) {
+			return false
+		}
 		save := make(map[string]Expr)
 		for k, v := range mp {
 			save[k] = v
