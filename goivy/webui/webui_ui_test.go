@@ -178,8 +178,8 @@ func TestPDRCheckClientServerARGTransitionsHaveModelActionLabels(t *testing.T) {
 		t.Fatalf("LoadFileContent: %v", err)
 	}
 	result := s.RunCheck("pdr")
-	if result.Result == "error" {
-		t.Fatalf("RunCheck pdr error: %s", result.Message)
+	if result.Result != "pass" {
+		t.Fatalf("client/server PDR result=%q message=%q", result.Result, result.Message)
 	}
 	if s.AGUI == nil || s.AGUI.AG == nil {
 		t.Fatal("RunCheck pdr did not leave an ARG graph")
@@ -189,6 +189,25 @@ func TestPDRCheckClientServerARGTransitionsHaveModelActionLabels(t *testing.T) {
 		t.Fatal("PDR ARG has no transitions")
 	}
 	assertARGTransitionLabelsDrawnFromModel(t, state.Transitions, s.CompiledModule)
+}
+
+func TestPDRCheckReportsViolatedInvariant(t *testing.T) {
+	for _, test := range []struct{ init, step, want string }{
+		{"false", "true", "counterexample in initial state"},
+		{"true", "false", "counterexample reaches initial state"},
+	} {
+		t.Run(test.want, func(t *testing.T) {
+			s := NewSession(goivy.NewConfig(), "pdr-violation")
+			src := fmt.Sprintf("#lang ivy1.7\nvar p:bool\nafter init { p := %s }\nexport action step = { p := %s }\ninvariant p\n", test.init, test.step)
+			if err := s.LoadFileContent("pdr.ivy", []byte(src)); err != nil {
+				t.Fatal(err)
+			}
+			got := s.RunCheck("pdr")
+			if got.Result != "fail" || !strings.Contains(got.Message, test.want) {
+				t.Errorf("PDR result=%q message=%q", got.Result, got.Message)
+			}
+		})
+	}
 }
 
 func TestARGTransitionDisplayLabelIsDrawnFromModelActionNames(t *testing.T) {

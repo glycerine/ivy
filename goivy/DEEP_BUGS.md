@@ -409,3 +409,9 @@ The tactic now uses the environment action to bind each branch's arguments and r
 **Fixed.** The binary interpolant between `seen(a)` and `~seen(a)` printed as `seen(a)`, but its argument had a fresh uninterpreted sort in place of the original enumeration. The left input did not imply the decoded fact and the right input was consistent with it. UPDR used a similarly mistyped fact to report that no execution could touch both enumeration values, even though bounded checking reached that state in two calls.
 
 The interpolation translator now retains the original enumeration and uses its reverse sort map to decode declarations, arguments and bound variables. `TestBinaryInterpolantPreservesEnumeration` checks both solver obligations. The successive-call regression also runs UPDR and requires it to find the counterexample.
+
+## The browser reported PDR counterexamples as checker errors
+
+**Fixed.** The PDR check returned an error status for both an invariant violated by initialization and one violated by an exported step. The tactic had found a counterexample in each case, but the browser treated its diagnostic as a checker failure.
+
+UPDR now identifies a counterexample with a distinct Go error value. The browser reports the invariant as failed and displays the tactic's explanation. `TestPDRCheckReportsViolatedInvariant` covers both paths, and the client/server browser test requires a passing proof.

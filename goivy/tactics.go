@@ -7,6 +7,7 @@
 package goivy
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -506,6 +507,9 @@ type UPDR struct {
 
 func (t *UPDR) Name() string { return "UPDR" }
 
+// ErrUPDRCounterexample identifies a violated safety property.
+var ErrUPDRCounterexample = errors.New("UPDR: no invariant found")
+
 // CheckUPDRInitialState discharges the base case before any action or frame coverage.
 func (tc *TacticsContext) CheckUPDRInitialState(initial *State, bad *Clauses) error {
 	initialClauses := initial.Clauses
@@ -526,7 +530,7 @@ func (tc *TacticsContext) CheckUPDRInitialState(initial *State, bad *Clauses) er
 		return err
 	}
 	if result == smt.Sat {
-		return fmt.Errorf("UPDR: no invariant found (counterexample in initial state)")
+		return fmt.Errorf("%w (counterexample in initial state)", ErrUPDRCounterexample)
 	}
 	return nil
 }
@@ -653,7 +657,7 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 			if goalNode, ok := currentGoal.Node.(*State); ok {
 				if goalNode == initFrame {
 					fmt.Println("No Invariant!")
-					return false, fmt.Errorf("UPDR: no invariant found (counterexample reaches initial state)")
+					return false, fmt.Errorf("%w (counterexample reaches initial state)", ErrUPDRCounterexample)
 				}
 			}
 

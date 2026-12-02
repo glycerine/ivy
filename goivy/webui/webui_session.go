@@ -5462,6 +5462,9 @@ func (s *Session) runCheckWithContext(ctx context.Context, mode string, options 
 			return &WebUICheckResult{Result: "error", Message: "PDR: no compiled module"}
 		}
 		valid, pdrErr := s.runUPDR()
+		if errors.Is(pdrErr, goivy.ErrUPDRCounterexample) {
+			return &WebUICheckResult{Z3Contacted: true, Result: "fail", Message: pdrErr.Error()}
+		}
 		if pdrErr != nil {
 			return &WebUICheckResult{Z3Contacted: true, Result: "error", Message: fmt.Sprintf("PDR error: %v", pdrErr)}
 		}
