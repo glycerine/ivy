@@ -140,17 +140,14 @@ func GoalIsTemporal(x *LabeledFormula) bool {
 // GoalDefines extracts what a definition premise defines.
 // Corresponds to Python's goal_defines.
 func GoalDefines(x Node) Expr {
+	x = unwrapCompiledNode(x)
 	if cd, ok := x.(*ConstantDecl); ok {
 		if len(cd.Args()) > 0 {
-			if sym, ok := cd.Args()[0].(Expr); ok {
-				return sym
-			}
+			x = unwrapCompiledNode(cd.Args()[0])
 		}
 	}
-	if n, ok := x.(Expr); ok {
-		return n
-	}
-	return nil
+	sym, _ := x.(Expr)
+	return sym
 }
 
 // GetUnprovidedDefns gets definitions from g1 that aren't provided by g2.

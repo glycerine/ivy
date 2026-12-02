@@ -23,3 +23,9 @@ Alpha comparison now uses child-by-child comparison only for the logical connect
 **Fixed.** When a goal used `derived` and a premise defined `derived = base`, pruning retained the definition and discarded the declaration of `base`. An ordinary property premise referring to `base` had the same problem. Python Ivy’s `remove_unused_definitions_goal` retains the declaration in its original position.
 
 Pruning now collects symbols from every retained premise, including compiled formulas, before examining earlier declarations. The backward scan restores premise order with a single reversal. `TestRemoveUnusedDefinitionsKeepsPremiseDependencies` verifies that the required declaration survives and an unrelated one is removed.
+
+## Compiled schema declarations disappeared from proof contexts
+
+**Fixed.** A schema declaring `type item` and `individual a : item` supplied neither declaration to an empty goal. Its local temporal proof module also lacked the parameter `a`. Compilation wraps sorts and declared symbols in `CompiledNode`. The proof code recognized the declarations but could not extract the wrapped values. Python Ivy returns both missing declarations and uses the declared constant as a local parameter.
+
+`GoalDefines` now unwraps both declaration forms. `TestCompiledSchemaDeclarationsReachProofContext` compiles both premises and checks missing declarations, already-provided declarations, and the parameter list of the temporal proof module.
