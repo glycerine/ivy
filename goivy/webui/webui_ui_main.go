@@ -1620,6 +1620,9 @@ func (ui *AnalysisGraphUI) CheckBoundedSafetyResult(nodeID int) NodeSafetyCheckR
 		return NodeSafetyCheckResult{Safe: false, Message: err.Error()}
 	}
 	result := ui.AG.CheckBoundedSafety(state, nil)
+	if result.Err != nil {
+		return NodeSafetyCheckResult{Message: result.Err.Error()}
+	}
 	if result.Safe {
 		return NodeSafetyCheckResult{Safe: true, Message: "Node is safe (bounded check)"}
 	}

@@ -1320,6 +1320,40 @@ func TestArtGetHistoryWithPredecessor(t *testing.T) {
 	}
 }
 
+func TestArtBoundedSafetyChecksLastActionOnPath(t *testing.T) {
+	for _, guarded := range []bool{false, true} {
+		ag := testGraph()
+		p := NewConst("p", Boolean)
+		guard := NewSequence()
+		if guarded {
+			guard = NewSequence(NewAssumeAction(p))
+		}
+		step := NewSequence(NewAssertAction(p))
+		ag.Actions.Set("guard", guard)
+		ag.Actions.Set("step", step)
+		initial := testState(ag.Domain)
+		ag.Add(initial, nil)
+		top := AbstractorFunc(func(s *State) { s.Clauses = TrueClauses(nil) })
+		mid, err := ag.Execute(false, guard, initial, top, "guard")
+		if err != nil {
+			t.Fatal(err)
+		}
+		post, err := ag.Execute(false, step, mid, nil, "step")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, bound := range []int{0, 1, 2} {
+			result := ag.CheckBoundedSafety(post, &bound)
+			wantSafe := guarded && bound == 2
+			if result.Safe != wantSafe || (result.Art == nil) != wantSafe || result.Err != nil {
+				t.Errorf("guarded = %v, bound = %d: got %+v", guarded, bound, result)
+			} else if !wantSafe && len(result.Art.States) != bound+1 {
+				t.Errorf("bound = %d: counterexample has %d states", bound, len(result.Art.States))
+			}
+		}
+	}
+}
+
 func TestArtGetHistoryBounded(t *testing.T) {
 	ag := testGraph()
 	registerAction(ag, "act")

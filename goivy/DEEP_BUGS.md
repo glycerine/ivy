@@ -277,3 +277,9 @@ Model extraction now propagates translation errors and inconclusive solver resul
 **Fixed.** On an unconstrained predecessor, a graph action containing `assert p` was marked safe. Python returned a counterexample. Go returned early when there were no state assertions. Adding a trivial state assertion still left the bug visible because Go looked up the action body by its generic operation name and discarded the lookup error.
 
 Local safety now evaluates the recorded action on its predecessor, including when it is an anonymous action object. Evaluation errors reach the browser. `TestArtCheckSafetyChecksActionAssertions` checks both false-safe cases, a predecessor that implies `p`, and explicitly disabled precondition checking.
+
+## Bounded graph safety omitted the final action’s failure path
+
+**Fixed.** A graph ending in `assert p` reported bounded safety even when the selected path allowed `p` to be false. Go checked only the graph’s state assertions and returned immediately if there were none. Python produced a three-state counterexample for the two-step path.
+
+The bounded graph check now uses the same failure transition as the command-line checker and applies the requested history bound. `TestArtBoundedSafetyChecksLastActionOnPath` verifies the counterexample length at bounds zero, one, and two. A second path assumes `p` before abstracting its intermediate state. The counterexample disappears when the bound includes that assumption, matching Python.

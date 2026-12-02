@@ -1489,12 +1489,8 @@ func (ag *AnalysisGraph) CheckSafety(checkPrecond bool, state *State) *SafetyRes
 
 // CheckBoundedSafety checks safety using bounded model checking.
 // For each assertion, it runs BMC with the negation of the assertion
-// as the error condition. If BMC finds a counterexample, it is returned.
+// as the error condition, then checks failure of the final action on the path.
 func (ag *AnalysisGraph) CheckBoundedSafety(state *State, bound *int) *SafetyResult {
-	if state.Clauses == nil || len(ag.Assertions) == 0 {
-		return &SafetyResult{Safe: true}
-	}
-
 	for _, lf := range ag.Assertions {
 		if lf.Formula == nil {
 			continue
@@ -1517,6 +1513,18 @@ func (ag *AnalysisGraph) CheckBoundedSafety(state *State, bound *int) *SafetyRes
 				Msg:     fmt.Sprintf("bounded safety check failed for assertion%s", labelStr),
 			}
 			return &SafetyResult{Safe: false, Cex: cex, Art: cexArt}
+		}
+	}
+	if app, ok := state.Prov.(*ActionApp); ok {
+		action := stateActionForUpdate(state)
+		if action == nil {
+			return &SafetyResult{Err: fmt.Errorf("cannot resolve graph action %v", app.Rep)}
+		}
+		fail := bmcFailStateFromPost(ag.Domain, state, action)
+		if trace := ag.BMC(fail, True, nil, bound); trace != nil {
+			return &SafetyResult{Art: trace, Cex: &Counterexample{
+				State: state, Clauses: trace.LastState().Value.TR, Msg: "bounded action assertion failed",
+			}}
 		}
 	}
 	return &SafetyResult{Safe: true}
