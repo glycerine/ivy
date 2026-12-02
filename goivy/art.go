@@ -51,25 +51,24 @@ func NewState(domain *Module, clauses *Clauses) *State {
 	}
 }
 
-// StateValue returns the state as a actions.Update triple (Modified, Clauses, Pre),
-// matching Python's State.value property which returns (moded, clauses, precond).
-// If Update is set, returns it directly. Otherwise constructs from Clauses with
-// moded=nil and pre=FalseClauses (matching Python's default).
+// StateValue returns the current state clauses with their modification scope
+// and precondition, matching Python's State.value property.
 func (s *State) StateValue() *Update {
-	if s.Update != nil {
-		return s.Update
+	if s.Value == nil {
+		return PureStateClauses(s.Clauses)
 	}
-	return &Update{
-		Modified: nil, // None means "all modified"
-		TR:       s.Clauses,
-		Pre:      FalseClauses(nil),
+	if s.Value.TR == s.Clauses {
+		return s.Value
 	}
+	value := *s.Value
+	value.TR = s.Clauses
+	return &value
 }
 
 // SetStateValue sets the state from a actions.Update triple,
 // matching Python's State.value setter.
 func (s *State) SetStateValue(u *Update) {
-	s.Update = u
+	s.Value = u
 	if u != nil {
 		s.Clauses = u.TR
 	}
@@ -1431,7 +1430,7 @@ func (ag *AnalysisGraph) BMC(state *State, errorCond Expr, otherArt *AnalysisGra
 	}
 	for i, s := range states[startIdx:] {
 		if i < pathLen {
-			s.Value = path[i]
+			s.SetStateValue(path[i])
 			s.Universe = bmcRes.Universes
 		}
 	}

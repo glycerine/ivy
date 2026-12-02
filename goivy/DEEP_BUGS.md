@@ -379,3 +379,9 @@ UPDR now processes only the goals it pushes during its own run. `TestUPDRCanChec
 **Fixed.** The UPDR action for an Ivy 1.7 module containing only a private action let the environment take an identity step. Go substituted an empty sequence when the public action choice was empty. In Python, the empty choice has no successor.
 
 The tactic now builds the choice for every branch count. `TestTacticChoiceWithoutExplicitExports` checks that the private-only module has no successor and that an Ivy 1.6 action made public by compatibility rules can still execute.
+
+## Bounded counterexample states lost their concrete clauses
+
+**Fixed.** Starting with `p` true and executing `p := false` yielded a two-state counterexample with no clauses at either step. Reading the post-state value after looking up the edge could return the action's transition relation. Python installs each model valuation on the copied state independently of its cached action update.
+
+Graph states now expose their current clauses as the state value, and bounded checking installs each reconstructed value through the state setter. `TestArtBMCWitnessHasConcreteStateValues` checks that the initial state entails `p`, the successor entails `~p`, and the copied edge still modifies `p`.

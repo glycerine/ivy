@@ -738,6 +738,47 @@ func TestArtAnalysisGraphPostStateWithAbstractor(t *testing.T) {
 	}
 }
 
+func TestArtBMCWitnessHasConcreteStateValues(t *testing.T) {
+	ag := testGraph()
+	p := BoolConst("p")
+	ag.Domain.Sig.AddSymbol("p", Boolean)
+	ag.Actions.Set("clear", NewAssignAction(p, False))
+	initial := ag.AddInitialState(FormulaToClauses(p, nil), nil)
+	post, err := ag.ExecuteAction(false, "clear", initial, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := &LogicNot{Body: p}
+	witness := ag.BMC(post, bad, nil, nil)
+	if witness == nil || len(witness.States) != 2 {
+		t.Fatal("expected a two-state witness")
+	}
+	solver := NewSolver(ag.Domain, nil)
+	defer solver.Close()
+	for i, want := range []Expr{p, bad} {
+		state := witness.States[i]
+		if state.Clauses == nil {
+			t.Errorf("missing concrete clauses at step %d", i)
+			continue
+		}
+		implies, err := solver.Implies(state.Clauses.ToFormula(), want)
+		if err != nil || !implies {
+			t.Errorf("step %d: %v does not imply %v: %v", i, state.Clauses, want, err)
+		}
+		value := state.StateValue()
+		if !IsPureState(value) || value.TR != state.Clauses {
+			t.Errorf("step %d: expected a pure model state, got %v", i, value)
+		}
+	}
+	edge := StateUpdate(witness.States[1])
+	if edge == nil || len(edge.Modified) != 1 || edge.Modified[0].Name != "p" {
+		t.Fatal("lost the clear action's transition while assigning the model states")
+	}
+	if value := witness.States[1].StateValue(); value == edge {
+		t.Fatal("reading the concrete post-state returned the cached edge transition")
+	}
+}
+
 func TestArtAnalysisGraphCopyPath(t *testing.T) {
 	ag := testGraph()
 	registerAction(ag, "act")
