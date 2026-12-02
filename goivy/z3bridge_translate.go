@@ -1571,6 +1571,16 @@ func (t *Translator) translateRawForAllRawNames(variables []*LogicVariable, body
 		had bool
 	}
 	saved := make([]savedConst, 0, len(variables))
+	defer func() {
+		for i := len(saved) - 1; i >= 0; i-- {
+			item := saved[i]
+			if item.had {
+				t.cache.consts[item.key] = item.old
+			} else {
+				delete(t.cache.consts, item.key)
+			}
+		}
+	}()
 	bound := make([]smt.Z3Expr, len(variables))
 	for i, v := range variables {
 		sort := v.VSort
@@ -1592,17 +1602,7 @@ func (t *Translator) translateRawForAllRawNames(variables []*LogicVariable, body
 		t.cache.consts[key] = z3Var
 		bound[i] = z3Var
 	}
-	restore := func() {
-		for _, item := range saved {
-			if item.had {
-				t.cache.consts[item.key] = item.old
-			} else {
-				delete(t.cache.consts, item.key)
-			}
-		}
-	}
 	zBody, err := t.Formula_to_z3_int(body, "translateRawForAllRawNames() body")
-	restore()
 	if err != nil {
 		return smt.Z3Expr{}, err
 	}

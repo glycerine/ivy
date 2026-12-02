@@ -7,6 +7,38 @@ import (
 	"testing"
 )
 
+func TestRawQuantifierRestoresVariableNamesAfterError(t *testing.T) {
+	sig := NewSig()
+	word := &UninterpretedSort{Name: "word"}
+	bad := &UninterpretedSort{Name: "bad"}
+	sig.Interp.Set("word", "bv[4]")
+	sig.Interp.Set("bad", "arr[absent][bool]")
+	s := NewSolverFromSig(sig, nil)
+	defer s.Close()
+	x, _ := NewVariable("X", word)
+	y, _ := NewVariable("Y", bad)
+	tr := s.Translator()
+	for _, cached := range []bool{false, true} {
+		tr.Clear()
+		if cached {
+			if _, err := tr.TranslateVar(x); err != nil {
+				t.Fatal(err)
+			}
+		}
+		_, err := tr.Translate(&RawForAll{Variables: []*LogicVariable{x, y}, Body: True, RawNames: true})
+		if err == nil || !strings.Contains(err.Error(), "unknown type: absent") {
+			t.Fatalf("quantifier error = %v", err)
+		}
+		got, err := tr.TranslateVar(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name := strings.Trim(got.String(), "|"); name != "X:word" {
+			t.Errorf("previously cached = %v: subsequent variable name = %q, want X:word", cached, name)
+		}
+	}
+}
+
 // TestTranslateVariable_SortSuffix checks that a Variable is translated
 // to a Z3 const named "name:sortName" (Z3 may quote it as |name:sort|).
 func TestTranslateVariable_SortSuffix(t *testing.T) {

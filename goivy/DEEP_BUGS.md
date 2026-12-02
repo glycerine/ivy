@@ -247,3 +247,9 @@ Native sort recognition now requires the bracketed bit-vector forms and recogniz
 **Fixed.** Go reported `OK` for `property x = x` when the type of `x` was interpreted as `arr[missing][bool]` or `bv[2][3]`. Array construction invented a sort for the undeclared name. Bit-vector lookup discarded the width conversion error and constructed an abstract sort. Python accepts the unused declaration and reports an error when the property uses it.
 
 Array construction now resolves both component names in the Ivy signature, and native sort lookup propagates invalid width and component errors. `TestCheckErrorsInNativeSortResolution` checks both array positions and three bit-vector families. It also checks the valid decimal width `0_8` by proving eight-bit wraparound.
+
+## A failed quantifier changed later variable bindings
+
+**Fixed.** Translating a quantifier with raw binder names temporarily replaced the solver constant for `X:word` with `X`. When translation of the second binder failed, that replacement stayed in the shared cache. Translating the ordinary variable again returned the wrong symbol.
+
+The translator now restores temporary bindings in reverse order on every exit. `TestRawQuantifierRestoresVariableNamesAfterError` verifies that the first variable regains its ordinary name whether it was already cached or first encountered inside the failed quantifier.
