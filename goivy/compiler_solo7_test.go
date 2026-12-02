@@ -183,13 +183,10 @@ func TestConcept_UsesTermForSortInference(t *testing.T) {
 	sig.AddSort(sortT)
 	fSort, _ := NewFunctionSort(sortT, Boolean)
 	sig.AddSymbol("f", fSort)
-	// Declare X as a constant of sort t so compilation can resolve it
-	sig.AddSymbol("X", sortT)
 
 	// Concept: concept c(X) = f(X)
-	conceptLabel := cfg.NewAtom("c")
-	conceptLabel.Terms = []Node{cfg.NewAtom("X")}
-	body := cfg.NewApp(cfg.NewAtom("f"), cfg.NewAtom("X"))
+	conceptLabel := cfg.NewAtom("c", cfg.NewVariable("X", ""))
+	body := cfg.NewAtom("f", cfg.NewVariable("X", ""))
 	lf := cfg.NewLabeledFormula(conceptLabel, body)
 
 	ds := &DomainSetup{Compiler: c}

@@ -32885,7 +32885,7 @@ const nativeDefinitionSource = `#lang ivy1.6
 type idx = {0..3}
 function size(A:idx) : idx
 definition size(A:idx) = <<< 0 >>>
-<<< native ` + "`size`" + ` >>>
+<<< native "` + "`size`" + `" >>>
 individual saved : idx
 action step(x:idx) = {
     saved := size(x)
