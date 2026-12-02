@@ -64,7 +64,7 @@ type Translator struct {
 	Ctx             *smt.Z3Context
 	TranslateMerkle MerkleState // rolling Merkle hash for Formula_to_z3_int() input conformance
 	translateDepth  int         // nesting depth; only hash at top level (depth 0)
-
+	interpolating   bool        // preserve enum sorts when converting proofs back to Ivy
 }
 
 func (t *Translator) LookupNative(name string, sort Sort, kind string) any {
@@ -463,9 +463,11 @@ func (t *Translator) TranslateSort(s Sort) (smt.Z3Sort, error) {
 		// Use native Z3 EnumSort, matching Python's z3.EnumSort(name, extension).
 		zs, constExprs := t.Ctx.EnumSort(st.Name, st.Extension)
 		t.cache.sorts[key] = zs
-		// Python enumeratedsort() does NOT store in z3_sorts_inv.
-		// The reverse map entry is created by uninterpretedsort (the normal
-		// entry point for interpreted sorts).
+		// The model's reverse map follows Python and excludes direct enums.
+		// The separate interpolation context needs their Ivy constructors.
+		if t.interpolating {
+			t.cache.sortsInv[zs.GetId()] = st
+		}
 		// Register the constructor constants so they can be looked up by name.
 		for i, name := range st.Extension {
 			constKey := NodeKey(name + ":" + string(s.Sexp()))

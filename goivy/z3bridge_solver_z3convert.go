@@ -44,9 +44,13 @@ func Z3SortToSort(z3sort smt.Z3Sort) Sort {
 // Z3DeclToSymbol converts a Z3 function declaration to an Ivy constant (symbol).
 // Corresponds to Python's z3decl_to_symbol.
 func Z3DeclToSymbol(z3decl smt.FuncDecl) *Const {
+	return z3DeclToSymbol(z3decl, Z3SortToSort)
+}
+
+func z3DeclToSymbol(z3decl smt.FuncDecl, decodeSort func(smt.Z3Sort) Sort) *Const {
 	xtracer.Trace("ivy_solver.py:1805 z3decl_to_symbol() ENTER")
 	arity := z3decl.Arity()
-	rng := Z3SortToSort(z3decl.RangeSort())
+	rng := decodeSort(z3decl.RangeSort())
 
 	// Strip the ":sort" suffix from the name (added by Translator)
 	name := z3decl.Name()
@@ -60,7 +64,7 @@ func Z3DeclToSymbol(z3decl smt.FuncDecl) *Const {
 
 	dom := make([]Sort, arity)
 	for i := 0; i < arity; i++ {
-		dom[i] = Z3SortToSort(z3decl.DomainSort(i))
+		dom[i] = decodeSort(z3decl.DomainSort(i))
 	}
 	sortArgs := append(dom, rng)
 	fs, err := NewFunctionSort(sortArgs...)
@@ -77,6 +81,10 @@ func Z3DeclToSymbol(z3decl smt.FuncDecl) *Const {
 // The vars parameter holds de Bruijn variable bindings (innermost first).
 // Corresponds to Python's z3_to_formula.
 func Z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable) (Expr, error) {
+	return z3ToFormula(z3expr, vars, Z3SortToSort)
+}
+
+func z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable, decodeSort func(smt.Z3Sort) Sort) (Expr, error) {
 	xtracer.Trace("ivy_solver.py:1817 z3_to_formula() ENTER")
 	// Application (includes constants, And, Or, Not, Eq, etc.)
 	if z3expr.IsApp() {
@@ -85,7 +93,7 @@ func Z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable) (Expr, error) {
 		// Recursively convert arguments
 		args := make([]Expr, arity)
 		for i := 0; i < arity; i++ {
-			arg, err := Z3ToFormula(z3expr.Arg(i), vars)
+			arg, err := z3ToFormula(z3expr.Arg(i), vars, decodeSort)
 			if err != nil {
 				return nil, err
 			}
@@ -140,11 +148,11 @@ func Z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable) (Expr, error) {
 
 		default:
 			// Uninterpreted function/constant
-			sym := Z3DeclToSymbol(decl)
+			sym := z3DeclToSymbol(decl, decodeSort)
 			if arity == 0 {
 				return sym, nil
 			}
-			return MustApply(sym, args...), nil
+			return NewApply(sym, args...)
 		}
 	}
 
@@ -162,7 +170,7 @@ func Z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable) (Expr, error) {
 			if strings.HasPrefix(name, "%") {
 				name = "V" + name[1:]
 			}
-			sort := Z3SortToSort(z3expr.QuantVarSort(i))
+			sort := decodeSort(z3expr.QuantVarSort(i))
 			v, err := NewVariable(name, sort)
 			if err != nil {
 				return nil, fmt.Errorf("z3_to_formula: creating var %s: %w", name, err)
@@ -178,7 +186,7 @@ func Z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable) (Expr, error) {
 		}
 		newVars = append(newVars, vars...)
 
-		body, err := Z3ToFormula(z3expr.QuantBody(), newVars)
+		body, err := z3ToFormula(z3expr.QuantBody(), newVars, decodeSort)
 		if err != nil {
 			return nil, err
 		}
@@ -201,7 +209,7 @@ func Z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable) (Expr, error) {
 	// Numeral
 	if z3expr.IsNumeral() {
 		s := z3expr.NumeralString()
-		sort := Z3SortToSort(z3expr.ExprSort())
+		sort := decodeSort(z3expr.ExprSort())
 		return NewConst(s, sort), nil
 	}
 
@@ -251,7 +259,13 @@ func (s *Solver) BinaryInterpolant(clauses2, clauses1 *Clauses) (*Clauses, error
 	}
 
 	// Convert the Z3 interpolant back to an Ivy formula.
-	ivyFmla, err := Z3ToFormulaNoVars(itp)
+	decodeSort := func(zs smt.Z3Sort) Sort {
+		if original, ok := itpTr.SortFromZ3(zs); ok {
+			return original
+		}
+		return Z3SortToSort(zs)
+	}
+	ivyFmla, err := z3ToFormula(itp, nil, decodeSort)
 	if err != nil {
 		return nil, fmt.Errorf("binary_interpolant: converting interpolant: %w", err)
 	}

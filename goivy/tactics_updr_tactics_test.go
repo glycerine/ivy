@@ -85,6 +85,11 @@ func TestTacticChoiceAllowsDifferentArgumentsOnSuccessiveCalls(t *testing.T) {
 			t.Errorf("after %d calls both nodes seen=%t, error=%v", depth, sat, err)
 		}
 	}
+	tactic := &goivy.UPDR{TC: tc, MaxFrames: 5, MaxGoalSteps: 25}
+	proved, err := tactic.Apply(goivy.GoalAtArgNode(bad.ToFormula(), initial))
+	if proved || err == nil || !strings.Contains(err.Error(), "counterexample") {
+		t.Fatalf("expected a counterexample through touch(a) and touch(b), got proved=%t, error=%v", proved, err)
+	}
 }
 
 func TestUPDRProvesPreservedBoolean(t *testing.T) {

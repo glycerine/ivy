@@ -6,6 +6,28 @@ import (
 	"github.com/glycerine/ivy/goivy/smt"
 )
 
+func TestBinaryInterpolantPreservesEnumeration(t *testing.T) {
+	enum := &LogicEnumeratedSort{Name: "node", Extension: []string{"a", "b"}}
+	predSort, err := NewFunctionSort(enum, Boolean)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := MustApply(NewConst("seen", predSort), NewConst("a", enum))
+	left, right := FormulaToClauses(p, nil), FormulaToClauses(&LogicNot{Body: p}, nil)
+	s := NewSolver(nil, nil)
+	defer s.Close()
+	fact, err := s.BinaryInterpolant(left, right)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if implied, err := s.ClausesImply(left, fact); err != nil || !implied {
+		t.Errorf("left must imply the interpolant %v, implied=%t, error=%v", fact, implied, err)
+	}
+	if sat, err := s.ClausesSat(AndClausesTyped(right, fact)); err != nil || sat {
+		t.Errorf("right and the interpolant must be inconsistent, sat=%t, error=%v", sat, err)
+	}
+}
+
 // TestBinaryInterpolant verifies that the Z3 interpolation API works.
 // Computes binary_interpolant(x < 0, x > 2) and verifies the result
 // is an interpolant (i.e., implied by x < 0 and inconsistent with x > 2).

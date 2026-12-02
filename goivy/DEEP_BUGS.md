@@ -403,3 +403,9 @@ Formula and clause constant collection now share the argument traversal and dedu
 **Fixed.** With two nodes and an exported action `touch(n)` that sets `seen(n)`, the transition relation used by UPDR could never reach a state in which both nodes had been seen. It left the formal parameter free across action invocations. Python bounded checking found the path `touch(a)`, `touch(b)` at depth two.
 
 The tactic now uses the environment action to bind each branch's arguments and return values at the call boundary. `TestTacticChoiceAllowsDifferentArgumentsOnSuccessiveCalls` checks that reaching both nodes takes two transitions. The client/server browser proof also derives its semaphore invariant with the corrected transition relation.
+
+## A decoded interpolant let UPDR prove a reachable violation
+
+**Fixed.** The binary interpolant between `seen(a)` and `~seen(a)` printed as `seen(a)`, but its argument had a fresh uninterpreted sort in place of the original enumeration. The left input did not imply the decoded fact and the right input was consistent with it. UPDR used a similarly mistyped fact to report that no execution could touch both enumeration values, even though bounded checking reached that state in two calls.
+
+The interpolation translator now retains the original enumeration and uses its reverse sort map to decode declarations, arguments and bound variables. `TestBinaryInterpolantPreservesEnumeration` checks both solver obligations. The successive-call regression also runs UPDR and requires it to find the counterexample.

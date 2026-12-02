@@ -17,5 +17,7 @@ func (s *Solver) NewTranslatorWithInterpolation() *Translator {
 		z3CheckCounter: &atomic.Int64{},
 	}
 	cache.resetMaps()
-	return s.NewTranslatorWithCache(cache)
+	tr := s.NewTranslatorWithCache(cache)
+	tr.interpolating = true
+	return tr
 }
