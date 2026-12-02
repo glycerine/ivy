@@ -107,3 +107,9 @@ The direct check now passes its ordered conditions to the solver in one call, as
 **Fixed.** The trigger `r(X,a)` fired on `r(b,c)`, and an equality trigger on sort `item` fired on an equality between terms of sort `other`. Python Ivy produced no instances for either input. GoIvy treated fixed constants as interchangeable leaves and omitted the operand-sort check before matching equalities.
 
 Matching now compares application heads and equality operand sorts before binding variables. `TestAutoInstRequiresMatchingTriggerSymbolsAndSorts` exercises both rejected matches and their accepted counterparts through axiom instantiation.
+
+## Axiom instantiation discarded typed formulas with the same display text
+
+**Fixed.** Two instances both displayed as `c = c`, with `c` belonging to a different uninterpreted sort in each. GoIvy kept only the first because it keyed instances by their pretty-printed string. Python Ivy retained both and suppressed a third occurrence of the first typed formula.
+
+Instantiation now uses the structural formula key. `TestAutoInstDeduplicatesByTypedFormula` verifies that both sorts survive and that a true duplicate retains its first position.

@@ -98,7 +98,7 @@ type InstResult struct {
 // Returns a deduplicated list of (axiom, instantiated formula) pairs.
 // Corresponds to Python's instantiate_axioms in ivy_auto_inst.py.
 func InstantiateAxiomsFromTriggers(m *Module, fmlas []Expr, triggers []TriggerAxiom) []InstResult {
-	instSet := make(map[string]bool)
+	instSet := make(map[NodeKey]bool)
 	var results []InstResult
 
 	for _, ta := range triggers {
@@ -119,9 +119,9 @@ func InstantiateAxiomsFromTriggers(m *Module, fmlas []Expr, triggers []TriggerAx
 			if err != nil {
 				continue
 			}
-			instStr := inst.String()
-			if !instSet[instStr] {
-				instSet[instStr] = true
+			key := Key(inst)
+			if !instSet[key] {
+				instSet[key] = true
 				results = append(results, InstResult{
 					Axiom:   ta.Axiom,
 					Formula: inst,

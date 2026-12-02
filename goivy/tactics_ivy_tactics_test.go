@@ -39,6 +39,24 @@ func TestAutoInstRequiresMatchingTriggerSymbolsAndSorts(t *testing.T) {
 	}
 }
 
+func TestAutoInstDeduplicatesByTypedFormula(t *testing.T) {
+	p := NewConst("p", Boolean)
+	var triggers []TriggerAxiom
+	for _, tc := range []struct{ label, sort string }{{"first", "s"}, {"second", "t"}, {"third", "s"}} {
+		c := NewConst("c", &UninterpretedSort{Name: tc.sort})
+		formula, err := NewEq(c, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ax := tacticsTestAstCfg.NewLabeledFormula(tacticsTestAstCfg.NewAtom(tc.label), formula)
+		triggers = append(triggers, TriggerAxiom{Triggers: []Expr{p}, Axiom: ax})
+	}
+	got := InstantiateAxiomsFromTriggers(New(), []Expr{p}, triggers)
+	if len(got) != 2 || got[0].Axiom != triggers[0].Axiom || got[1].Axiom != triggers[1].Axiom {
+		t.Fatalf("got %d instances, want the first c = c of each sort", len(got))
+	}
+}
+
 // testPC creates a minimal ProofChecker with a module.Config for testing.
 func testPC() *ProofChecker {
 	mod := New()
