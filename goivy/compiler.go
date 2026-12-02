@@ -866,7 +866,11 @@ func (c *Compiler) CompileApp(n *Atom, old bool) (Expr, error) {
 			sym = NewConst("old_"+sym.Name, sym.CSort)
 		}
 		if len(args) == 0 {
-			return c.ascribeResultSort(n, n.ASort, sym)
+			result, err := sym.Call()
+			if err != nil {
+				return nil, astContextError(n, err)
+			}
+			return c.ascribeResultSort(n, n.ASort, result)
 		}
 		result, err := NewApply(sym, args...)
 		if err == nil {

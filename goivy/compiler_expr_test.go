@@ -6,6 +6,23 @@ import (
 	"testing"
 )
 
+func TestCheckerRejectsMissingFunctionArguments(t *testing.T) {
+	const declarations = "#lang ivy1.7\ntype t\nrelation indexed(X:t)\nindividual x:t\n"
+	for _, usage := range []string{
+		"property indexed = indexed",
+		"<<< impl\n`indexed`\n>>>",
+		"action step = { <<<\n`indexed`\n>>> }",
+	} {
+		err := StartSourceWithConfig("arity.ivy", declarations+usage+"\n", NewConfig())
+		if err == nil || !strings.Contains(err.Error(), "Bad arity in: indexed()") {
+			t.Errorf("%s: got %v", usage, err)
+		}
+	}
+	if err := StartSourceWithConfig("arity.ivy", declarations+"property indexed(x) = indexed(x)\n", NewConfig()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCompileExplicitNativeOperators(t *testing.T) {
 	for _, tc := range []struct {
 		op    string

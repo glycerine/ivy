@@ -319,3 +319,9 @@ Graph construction, interpreter histories, and action decomposition now retain t
 **Fixed.** An undeclared symbol on line six of a multiline native template produced a diagnostic on line three. The shared parser created its field references without source locations, so the compiler could only identify the enclosing declaration.
 
 The version-specific grammars now pass the token location to the shared parser, which records the line of each reference. `TestNativeTemplateFieldLocations` checks two fields across all three language versions and the source line in the checker diagnostic. The 26 parser trace events for a valid two-field template matched Python and the prior Go parser.
+
+## Bare unary relations were accepted as native arguments
+
+**Fixed.** Given `relation indexed(X:t)`, Go accepted the unquoted native argument `indexed` without an argument in both native definitions and actions. Python reported a unary relation applied to zero arguments. In an ordinary property, Go let the same bare reference reach an unrelated higher-order sort error.
+
+Zero-argument application now uses the logic symbol’s ordinary call operation, which enforces its arity. `TestCheckerRejectsMissingFunctionArguments` checks both native forms, an ordinary property, and the correctly applied relation.
