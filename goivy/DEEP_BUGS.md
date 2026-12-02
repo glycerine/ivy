@@ -391,3 +391,9 @@ Graph states now expose their current clauses as the state value, and bounded ch
 **Fixed.** An initializer established `flag(X)` for every node, and the only action assigned `flag(n) := flag(n)`. UPDR exhausted its goal budget. The interpolation engine rejected a rewrite rule, and Go treated the missing interpolant as evidence that the bad diagram might have a predecessor. It kept revisiting the same diagram.
 
 The tactic now checks the diagram against the forward image. For an unsatisfiable pair it can generalize the unsatisfiable core, verify that the forward image entails the learned fact, and verify that the fact excludes the diagram. It falls back to binary interpolation if needed and reports solver errors. `TestUPDRChecksIndexedAssignments` checks both the identity update and a reachable violation. The older indexed-initializer regression now requires a proof.
+
+## Core generalization conflated model constants of different sorts
+
+**Fixed.** For the ground fact `link(0:client, 0:server)`, Go collected just one argument named `0` and also counted the relation head as a constant. Its learned exclusion applied only to server `0`. Python collected both typed arguments and generalized the exclusion to every client and server.
+
+Formula and clause constant collection now share the argument traversal and deduplicate by typed identity. `TestCoreGeneralizationDistinguishesSameNamedConstantsBySort` checks collection order and verifies the learned fact by solver implication.

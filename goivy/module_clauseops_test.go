@@ -722,6 +722,33 @@ func TestModuleClauseOpsRenameClauses(t *testing.T) {
 	}
 }
 
+func TestCoreGeneralizationDistinguishesSameNamedConstantsBySort(t *testing.T) {
+	client := &UninterpretedSort{Name: "client"}
+	server := &UninterpretedSort{Name: "server"}
+	link := NewConst("link", LogicRelationSort([]Sort{client, server}))
+	c, s := NewConst("0", client), NewConst("0", server)
+	ground := MustApply(link, c, s)
+	core := FormulaToClauses(ground, nil)
+	for _, constants := range [][]*Const{ConstantsAst(ground), ConstantsClauses(core)} {
+		if len(constants) != 2 || !constants[0].Equal(c) || !constants[1].Equal(s) {
+			t.Errorf("expected both typed arguments of link in order, got %v", constants)
+		}
+	}
+	x, _ := NewVariable("X", client)
+	y, _ := NewVariable("Y", server)
+	theory := FormulaToClauses(&LogicNot{Body: MustApply(link, x, y)}, nil)
+	fact := InterpFromUnsatCore(core, theory, core, nil)
+	if fact == nil {
+		t.Fatal("missing generalized fact")
+	}
+	solver := NewSolver(nil, nil)
+	defer solver.Close()
+	implies, err := solver.ClausesImply(fact, theory)
+	if err != nil || !implies {
+		t.Errorf("learned %v, want all client/server pairs to be excluded: %v", fact, err)
+	}
+}
+
 func TestModuleClauseOpsSubstituteConstantsClauses(t *testing.T) {
 	a := moduleMkConst("a")
 	b := moduleMkConst("b")

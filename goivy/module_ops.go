@@ -1093,27 +1093,13 @@ func ConstantsClauses(clauses *Clauses) []*Const {
 	if clauses == nil {
 		return nil
 	}
-	seen := make(map[string]bool)
+	seen := make(map[NodeKey]bool)
 	var result []*Const
 	for _, f := range clauses.Fmlas {
-		for _, sym := range UsedSymbolsAst(f).All() {
-			if cc, ok := sym.(*Const); ok {
-				if !seen[cc.Name] {
-					seen[cc.Name] = true
-					result = append(result, cc)
-				}
-			}
-		}
+		constantsAstRec(f, &result, seen)
 	}
 	for _, d := range clauses.Defs {
-		for _, sym := range UsedSymbolsAst(d).All() {
-			if cc, ok := sym.(*Const); ok {
-				if !seen[cc.Name] {
-					seen[cc.Name] = true
-					result = append(result, cc)
-				}
-			}
-		}
+		constantsAstRec(d, &result, seen)
 	}
 	return result
 }

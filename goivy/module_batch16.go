@@ -53,14 +53,18 @@ func SubstituteAstByName(ast Expr, subs map[string]Expr) Expr {
 // (ivy_logic_utils.py:501-507).
 func ConstantsAst(ast Expr) []*Const {
 	var result []*Const
-	constantsAstRec(ast, &result, make(map[string]bool))
+	constantsAstRec(ast, &result, make(map[NodeKey]bool))
 	return result
 }
 
-func constantsAstRec(ast Expr, result *[]*Const, seen map[string]bool) {
+func constantsAstRec(ast Expr, result *[]*Const, seen map[NodeKey]bool) {
+	if ast == nil {
+		return
+	}
 	if c, ok := ast.(*Const); ok {
-		if !seen[c.Name] {
-			seen[c.Name] = true
+		key := Key(c)
+		if !seen[key] {
+			seen[key] = true
 			*result = append(*result, c)
 		}
 		return
