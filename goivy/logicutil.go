@@ -20,6 +20,21 @@ func UsedVariables(t Expr) map[NodeKey]Expr {
 	return result
 }
 
+// Python's logic_util iterates over the entire Apply tuple, including its
+// function. An ordinary constant function contributes no variables.
+func variableChildren(t Expr) []Expr {
+	if a, ok := t.(*Apply); ok {
+		if _, constant := a.Func.(*Const); constant {
+			return a.Terms
+		}
+		children := make([]Expr, 1+len(a.Terms))
+		children[0] = a.Func
+		copy(children[1:], a.Terms)
+		return children
+	}
+	return t.Children()
+}
+
 func logicutilUsedVariablesRec(t Expr, result map[NodeKey]Expr) {
 	switch n := t.(type) {
 	case *LogicVariable:
@@ -50,7 +65,7 @@ func logicutilUsedVariablesRec(t Expr, result map[NodeKey]Expr) {
 		}
 		logicutilUsedVariablesRec(n.Body, result)
 	default:
-		for _, c := range t.Children() {
+		for _, c := range variableChildren(t) {
 			logicutilUsedVariablesRec(c, result)
 		}
 	}
@@ -121,7 +136,7 @@ func freeVariablesRec(t Expr, result *Omap[NodeKey, Expr], bound map[NodeKey]Exp
 		}
 		freeVariablesRec(n.Body, result, newBound)
 	default:
-		for _, c := range t.Children() {
+		for _, c := range variableChildren(t) {
 			freeVariablesRec(c, result, bound)
 		}
 	}
@@ -164,7 +179,7 @@ func freeVariablesByNameRec(t Expr, result map[string]struct{}, bound map[string
 		}
 		freeVariablesByNameRec(n.Body, result, newBound)
 	default:
-		for _, c := range t.Children() {
+		for _, c := range variableChildren(t) {
 			freeVariablesByNameRec(c, result, bound)
 		}
 	}
@@ -207,7 +222,7 @@ func boundVariablesRec(t Expr, result map[NodeKey]Expr) {
 		}
 		boundVariablesRec(n.Body, result)
 	default:
-		for _, c := range t.Children() {
+		for _, c := range variableChildren(t) {
 			boundVariablesRec(c, result)
 		}
 	}

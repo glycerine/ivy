@@ -81,6 +81,50 @@ func TestReduceNamedBindersReducesApplyArgsBeforeNormalizingFunc(t *testing.T) {
 	}
 }
 
+func TestVariablesInApplicationFunction(t *testing.T) {
+	p, _ := NewVariable("P", logicutilMustFS(t, Boolean, Boolean))
+	x, _ := NewVariable("X", Boolean)
+	y, _ := NewVariable("Y", Boolean)
+	condition, err := NewExists([]*LogicVariable{y}, y)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, err := NewIte(condition, p, NewConst("q", p.NodeSort()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := MustApply(head, x)
+	free := FreeVariables(app)
+	if free.Len() != 2 || free.Get(Key(p)) != p || free.Get(Key(x)) != x {
+		t.Error("expected free variables P and X")
+	}
+	names := FreeVariablesByName(app)
+	if _, ok := names["P"]; !ok || len(names) != 2 {
+		t.Errorf("free names = %v, want P and X", names)
+	}
+	if used := UsedVariables(app); len(used) != 3 || used[Key(p)] != p || used[Key(y)] != y || used[Key(x)] != x {
+		t.Error("expected used variables P, X and Y")
+	}
+	if bound := BoundVariables(app); len(bound) != 1 || bound[Key(y)] != y {
+		t.Error("expected bound variable Y")
+	}
+}
+
+func TestSubstituteDetectsCaptureInApplicationFunction(t *testing.T) {
+	p, _ := NewVariable("P", logicutilMustFS(t, Boolean, Boolean))
+	x, _ := NewVariable("X", Boolean)
+	a := NewConst("a", Boolean)
+	body, err := NewForAll([]*LogicVariable{p}, x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Substitute(body, map[NodeKey]Expr{Key(x): MustApply(p, a)})
+	var capture *LogicUtilCaptureError
+	if !errors.As(err, &capture) {
+		t.Fatalf("substitution under forall P returned %v, want capture of P", err)
+	}
+}
+
 func TestFreeVariablesSimple(t *testing.T) {
 	S := &UninterpretedSort{Name: "S"}
 	X, _ := NewVariable("X", S)
