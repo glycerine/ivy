@@ -125,3 +125,9 @@ The tactic now compiles and sort-checks every term using the goal’s local voca
 **Fixed.** A proof containing `if missing {} else {}` reported that its condition could not be converted to a logic node. Within a labeled proof, the checker could report a missing goal instead. Python Ivy reports the unknown symbol at its source location in both cases. Go’s tactic dispatcher discarded errors and returned the uncompiled syntax.
 
 The dispatcher now calls the existing conditional, property and labeled-proof compilers, which propagate the original error. `TestCheckReportsNestedProofCompilationErrors` checks name resolution, sort inference, both conditional branches, a property subproof and a labeled subproof through the checker entry point.
+
+## Bounded checking reported counterexamples that contradicted definitions
+
+**Fixed.** With `relation d`, `definition d = true` and `invariant d`, GoIvy reported a counterexample at depth zero. A predicate defined as `d(X) = X = X` produced the same failure. Python Ivy returned `BOUNDED` and `OK` for both. The trace checker skipped the background theory whenever its formula list was empty, even when its separate definition list constrained the queried symbol.
+
+The counterexample query now includes theories containing definitions and retains the fast path for empty theories. `TestBMCIncludesDefinitionsInBackgroundTheory` checks both valid invariants and verifies that defining `d` as false still produces a counterexample.

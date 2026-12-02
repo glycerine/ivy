@@ -92,6 +92,29 @@ func TestBMCRejectsUntranslatableInvariant(t *testing.T) {
 	}
 }
 
+func TestBMCIncludesDefinitionsInBackgroundTheory(t *testing.T) {
+	for _, tc := range []struct {
+		name, declarations, invariant string
+		wantFailure                   bool
+	}{
+		{"constant", "relation d\ndefinition d = true", "d", false},
+		{"predicate", "type item\nindividual b:item\nrelation d(X:item)\ndefinition d(X:item) = X = X", "d(b)", false},
+		{"false", "relation d\ndefinition d = false", "d", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "#lang ivy1.8\n" + tc.declarations + "\ninvariant " + tc.invariant + "\nattribute method = bmc[0]\n"
+			err := StartSourceWithConfig("definitions.ivy", src, NewConfig())
+			if tc.wantFailure {
+				if err == nil || !strings.Contains(err.Error(), "bound 0 found a counter-example") {
+					t.Fatalf("got %v, want a counterexample at depth zero", err)
+				}
+			} else if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestCheckIsolateNilConfig(t *testing.T) {
 	result := BMCCheckIsolate(nil)
 	if result == nil {

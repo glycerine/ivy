@@ -1069,7 +1069,7 @@ func CheckFinalCondWithError(ag *AnalysisGraph, post *State,
 	// Matches Python ivy_trace.py:330: clauses = lut.and_clauses(clauses, axioms)
 	if ag.Domain != nil {
 		bgTheory := ag.Domain.BackgroundTheory(nil)
-		if bgTheory != nil && len(bgTheory.Fmlas) > 0 {
+		if bgTheory != nil && (len(bgTheory.Fmlas) != 0 || len(bgTheory.Defs) != 0 || bgTheory.Annot != nil) {
 			clauses = AndClausesTyped(clauses, bgTheory)
 		}
 	}
