@@ -25,6 +25,35 @@ func TestCheckerReportsInvalidStateAssertion(t *testing.T) {
 	}
 }
 
+func TestCheckerValidatesAttributeDeclarations(t *testing.T) {
+	for _, version := range []string{"1.6", "1.7", "1.8"} {
+		header := "#lang ivy" + version + "\n"
+		for _, tc := range []struct{ declaration, message string }{
+			{"attribute chek = true", `"chek" does not name a defined attribute`},
+			{"attribute absent.check = true", `"absent" does not name an action, object or type`},
+			{"attribute complete = bogus", `"bogus" is not a known logic`},
+		} {
+			t.Run(version+"/"+tc.declaration, func(t *testing.T) {
+				err := StartSourceWithConfig("attribute.ivy", header+tc.declaration+"\n", NewConfig())
+				if err == nil || !strings.Contains(err.Error(), "line 2: error: "+tc.message) {
+					t.Fatalf("got %v", err)
+				}
+			})
+		}
+		source := header + "type t\nrelation p\naction step = {}\nattribute t.radix = \"16\"\n" +
+			"attribute p.test = true\nattribute step.weight = \"3.0\"\nattribute complete = qf\n"
+		mod, err := IvyFromString(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"t.radix", "p.test", "step.weight", "complete"} {
+			if _, ok := mod.Attributes.Get2(name); !ok {
+				t.Errorf("Ivy %s: missing attribute %q", version, name)
+			}
+		}
+	}
+}
+
 func TestARGSetupActionCompileErrorsDoNotRegisterFallbackLikePython(t *testing.T) {
 	cmd := pythonIvyCommandForTest(t, "-O", "-c", `
 import json

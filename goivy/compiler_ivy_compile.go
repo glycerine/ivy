@@ -529,6 +529,34 @@ func NewARGSetup(c *Compiler) *ARGSetup {
 	return &ARGSetup{Compiler: c}
 }
 
+func (as *ARGSetup) setAttribute(def *AttributeDef) error {
+	mod := as.Compiler.Module
+	name := nodeRep(def.Name)
+	parts := mod.Cfg.IuCfg.ParentChildName(name)
+	owner, attribute := parts[0], parts[1]
+	if owner != "this" {
+		_, action := mod.Actions.Get2(owner)
+		_, object := mod.Hierarchy.Get2(owner)
+		_, sort := as.Compiler.Sig.Sorts.Get2(owner)
+		_, symbol := as.Compiler.Sig.Symbols.Get2(owner)
+		_, isolate := mod.Isolates.Get2(owner)
+		if !action && !object && !sort && !symbol && !isolate {
+			return NewIvyError(def, fmt.Sprintf("%q does not name an action, object or type", owner))
+		}
+	}
+	if !DefinedAttributes[attribute] {
+		return NewIvyError(def, fmt.Sprintf("%q does not name a defined attribute", attribute))
+	}
+	if attribute == "complete" {
+		logic := nodeRep(def.Value)
+		if !KnownLogics[logic] {
+			return NewIvyError(def, fmt.Sprintf("%q is not a known logic", logic))
+		}
+	}
+	mod.SetAttribute(name, def.Value)
+	return nil
+}
+
 func (as *ARGSetup) ProcessDecls(decls []Node) error {
 	mod := as.Compiler.Module
 	// Count decl types for debugging
@@ -683,8 +711,8 @@ func (as *ARGSetup) ProcessDecls(decls []Node) error {
 			//   self.mod.attributes[lhs.rep] = rhs
 			for _, arg := range n.DeclArgs {
 				if attrDef, ok := arg.(*AttributeDef); ok {
-					if nameAtom, ok := attrDef.Name.(*Atom); ok {
-						mod.SetAttribute(nameAtom.Rep, attrDef.Value)
+					if err := as.setAttribute(attrDef); err != nil {
+						return astContextError(decl, err)
 					}
 				}
 			}

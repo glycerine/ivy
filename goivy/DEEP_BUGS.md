@@ -295,3 +295,9 @@ The compiler now returns the error with the assertion’s source location. `Test
 **Fixed.** Ivy 1.6’s `assert checkpoint -> p` compiled with an empty label. Local safety consequently marked an unconstrained `checkpoint` state safe. Bounded safety applied the assertion even at a different state. Python preserves `checkpoint`, finds the local failure there, and accepts the unrelated state.
 
 The compiler now retains the parser’s label atom. Local checking and assertion collection resolve it by name, and bounded checking skips assertions for other states. `TestGraphSafetyMatchesCompiledStateAssertionLabel` compiles the source and checks both state labels.
+
+## Invalid checker attributes were silently accepted
+
+**Fixed.** A misspelled `attribute chek = true`, a `check` attribute on a nonexistent owner, and `attribute complete = bogus` all produced `OK`. Python rejects each declaration at its source line. Go stored arbitrary attributes without consulting its tables of supported attributes and logics.
+
+The shared compiler now checks the owner, attribute name, and requested completeness logic before registering the declaration. `TestCheckerValidatesAttributeDeclarations` checks the errors and valid module, action, relation, and type attributes across Ivy 1.6, 1.7, and 1.8.
