@@ -1447,7 +1447,8 @@ func (ag *AnalysisGraph) CheckSafety(checkPrecond bool, state *State) *SafetyRes
 		return &SafetyResult{Safe: true}
 	}
 
-	interpState := ArtToInterpState(state)
+	converted := make(map[*State]*InterpState)
+	interpState := artToInterpMemo(state, converted)
 
 	// Python: for asn in self.assertions: cex = check_state_assertion(state, asn)
 	for _, asn := range ag.Assertions {
@@ -1474,9 +1475,13 @@ func (ag *AnalysisGraph) CheckSafety(checkPrecond bool, state *State) *SafetyRes
 		_, err = EvalState(checkPrecond, interpState.Expr, ag.Domain)
 	}
 	if afe, ok := err.(*IvyActionFailedError); ok {
+		originals := make(map[*InterpState]*State, len(converted))
+		for original, convertedState := range converted {
+			originals[convertedState] = original
+		}
 		return &SafetyResult{Cex: &Counterexample{
 			Clauses: afe.ErrorState.Clauses,
-			State:   InterpToArtState(afe.State),
+			State:   interpToArtMemo(afe.State, originals),
 			Conc:    afe.Conc,
 			Msg:     afe.Error(),
 		}}

@@ -433,3 +433,9 @@ Refutation now checks the state, axioms and goal using the module solver. It pre
 **Fixed.** Checking a graph edge containing `assert p` returned a counterexample with an empty trace. The transition code had extracted both model valuations, but the interpreter forwarded an unused legacy trace field. Python forwards the pre-state and post-state valuations from the failed action.
 
 The interpreter now carries both valuations into the graph counterexample. `TestGraphActionFailureHasConcreteTransition` checks that both exist and entail `~p` for the failing assertion.
+
+## An action counterexample pointed outside its analysis graph
+
+**Fixed.** A failing action executed from graph state 0 returned a counterexample whose predecessor had ID -1. Translating the interpreter error back into graph data created a copy of the original predecessor. Python returns the graph node where the action failed.
+
+Local safety checking now reuses the graph states it converted when translating a failure back. The action counterexample regression checks that its predecessor is the original graph node.

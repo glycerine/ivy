@@ -1373,6 +1373,9 @@ func TestGraphActionFailureHasConcreteTransition(t *testing.T) {
 	if result.Safe || result.Err != nil || result.Cex == nil {
 		t.Fatalf("expected assertion failure, got %+v", result)
 	}
+	if result.Cex.State != pre {
+		t.Errorf("counterexample points to %v, want graph predecessor %v", result.Cex.State, pre)
+	}
 	transition, ok := result.Cex.Conc.([]*Clauses)
 	if !ok || len(transition) != 2 {
 		t.Fatalf("assertion failure has concrete transition %T %v", result.Cex.Conc, result.Cex.Conc)
