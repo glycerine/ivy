@@ -79,6 +79,31 @@ func TestUPDRProvesPreservedBoolean(t *testing.T) {
 	}
 }
 
+func TestUPDRChecksIndexedAssignments(t *testing.T) {
+	for _, value := range []string{"flag(n)", "false"} {
+		t.Run(value, func(t *testing.T) {
+			src := "#lang ivy1.7\ntype node\nrelation flag(X:node)\nafter init { flag(X) := true }\nexport action step(n:node) = { flag(n) := " + value + " }\ninvariant flag(X)\n"
+			mod, err := goivy.IvyFromString(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ag := goivy.NewAnalysisGraph(mod)
+			initial := ag.AddInitialState(mod.InitCond, nil)
+			tc := goivy.NewTacticsContext(ag, mod)
+			bad := goivy.NegateClauses(tc.GetSafetyProperty()).ToFormula()
+			tactic := &goivy.UPDR{TC: tc, MaxFrames: 5, MaxGoalSteps: 20}
+			proved, err := tactic.Apply(goivy.GoalAtArgNode(bad, initial))
+			if value == "false" {
+				if proved || err == nil || !strings.Contains(err.Error(), "counterexample") {
+					t.Fatalf("expected a counterexample, got proved=%t, error=%v", proved, err)
+				}
+			} else if !proved || err != nil {
+				t.Fatalf("expected a proof, got proved=%t, error=%v", proved, err)
+			}
+		})
+	}
+}
+
 func TestUPDRDetectsViolationBeforeFirstExport(t *testing.T) {
 	src := "#lang ivy1.7\nvar p:bool\nafter init { p := false }\nexport action repair = { p := true }\ninvariant p\n"
 	mod, err := goivy.IvyFromString(src)
@@ -234,10 +259,7 @@ conjecture flag(X)
 	updr := &goivy.UPDR{TC: tc, MaxFrames: 20}
 	valid, updrErr := updr.Apply(goal)
 	if updrErr != nil {
-		// The tactics-based UPDR depends on Cover, RefineOrReverse,
-		// and other AG-level functions that are still incomplete ports.
-		// Log the error but skip (not fail) until those are finished.
-		t.Skipf("UPDR tactic not yet complete: %v", updrErr)
+		t.Fatal(updrErr)
 	}
 	if !valid {
 		t.Errorf("UPDR should report valid for inductive conjecture, got false")

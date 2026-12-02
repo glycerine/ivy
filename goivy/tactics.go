@@ -271,8 +271,8 @@ func (tc *TacticsContext) GetDiagramWithError(goal *ProofGoal, weaken bool) (*Pr
 }
 
 // RefineOrReverse attempts to refine or reverse a goal.
-// Returns (true, *module.Clauses) with the interpolant if refinement succeeds,
-// or (false, *proof.ProofGoal) with the backward image goal if it fails.
+// Returns (true, *Clauses) for a learned fact, (false, *ProofGoal) for a
+// predecessor obligation, or (false, error) for a solver failure.
 // Python tactics_api.py:286-307 refine_or_reverse(goal).
 func (tc *TacticsContext) RefineOrReverse(goal *ProofGoal) (bool, interface{}) {
 	if goal == nil {
@@ -302,17 +302,40 @@ func (tc *TacticsContext) RefineOrReverse(goal *ProofGoal) (bool, interface{}) {
 	// Python: x = ivy_transrel.forward_interpolant(
 	//     pred.clauses, action.update(...), goal.formula, axioms, None)
 	goalClauses := FormulaToClauses(goal.Formula, nil)
-	x := ForwardInterpolant(tc.Mod, pred.Clauses, update, goalClauses, axioms, nil)
-
-	if x == nil {
-		// Python: bi = backward_image(goal.formula, action)
-		//         return False, goal_at_arg_node(bi, pred)
-		bi := tc.BackwardImage(goalClauses, action)
-		newGoal := GoalAtArgNode(bi.ToFormula(), pred)
-		return false, newGoal
+	theory := AndClausesTyped(ForwardImage(pred.Clauses, axioms, update), axioms)
+	solver := NewSolver(tc.Mod, tc.modSolverOpts())
+	defer solver.Close()
+	core, err := solver.UnsatCore(goalClauses, theory, nil, nil)
+	if err != nil {
+		return false, err
 	}
-	// Python: return True, x[1]  # x is (core, interpolant)
-	return true, x.Itp
+	if core == nil {
+		bi := ReverseImage(goalClauses, axioms, update)
+		return false, GoalAtArgNode(bi.ToFormula(), pred)
+	}
+
+	// Generalizing a ground diagram's unsatisfiable core can learn the fact
+	// even when the interpolation engine does not support the proof rule.
+	if fact := InterpFromUnsatCore(goalClauses, theory, core, nil); fact != nil {
+		entailed, err := solver.ClausesImply(theory, fact)
+		if err != nil {
+			return false, err
+		}
+		if entailed {
+			overlaps, err := solver.ClausesSat(AndClausesTyped(fact, goalClauses))
+			if err != nil {
+				return false, err
+			}
+			if !overlaps {
+				return true, fact
+			}
+		}
+	}
+	fact, err := solver.BinaryInterpolant(theory, SimplifyClauses(goalClauses))
+	if err != nil {
+		return false, err
+	}
+	return true, fact
 }
 
 // -----------------------------------------------------------------------
@@ -443,6 +466,9 @@ func (t *RefineOrReverseTactic) Name() string { return "RefineOrReverse" }
 
 func (t *RefineOrReverseTactic) Apply(goal *ProofGoal) (bool, error) {
 	refined, result := t.TC.RefineOrReverse(goal)
+	if err, ok := result.(error); ok {
+		return false, err
+	}
 	if refined {
 		// Python: ta.arg_add_facts(goal.node, y)
 		if newFact, ok := result.(*Clauses); ok {

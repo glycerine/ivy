@@ -385,3 +385,9 @@ The tactic now builds the choice for every branch count. `TestTacticChoiceWithou
 **Fixed.** Starting with `p` true and executing `p := false` yielded a two-state counterexample with no clauses at either step. Reading the post-state value after looking up the edge could return the action's transition relation. Python installs each model valuation on the copied state independently of its cached action update.
 
 Graph states now expose their current clauses as the state value, and bounded checking installs each reconstructed value through the state setter. `TestArtBMCWitnessHasConcreteStateValues` checks that the initial state entails `p`, the successor entails `~p`, and the copied edge still modifies `p`.
+
+## UPDR repeatedly reversed an unreachable indexed goal
+
+**Fixed.** An initializer established `flag(X)` for every node, and the only action assigned `flag(n) := flag(n)`. UPDR exhausted its goal budget. The interpolation engine rejected a rewrite rule, and Go treated the missing interpolant as evidence that the bad diagram might have a predecessor. It kept revisiting the same diagram.
+
+The tactic now checks the diagram against the forward image. For an unsatisfiable pair it can generalize the unsatisfiable core, verify that the forward image entails the learned fact, and verify that the fact excludes the diagram. It falls back to binary interpolation if needed and reports solver errors. `TestUPDRChecksIndexedAssignments` checks both the identity update and a reachable violation. The older indexed-initializer regression now requires a proof.
