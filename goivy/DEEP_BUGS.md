@@ -47,3 +47,9 @@ Goal equivalence now requires two logic expressions before applying alpha compar
 **Fixed.** An invariant contradicted by its initializer printed `OK` when the isolate proof used `tactic sorry`. Python Ivy reports `OK, but used 'sorry'`. The tactic set a flag on the isolate’s module copy, while the checker printed the verdict using its outer configuration.
 
 Checker-created module copies now report use of `sorry` to their enclosing checks. `TestCheckReportsSorryInIsolateProof` verifies the verdict and a subsequent clean check using the same configuration. The rebuilt native checker also printed the same qualified verdict as Python Ivy.
+
+## Action selection rejected an export after checking it
+
+**Fixed.** With `action=a`, GoIvy printed `PASS` for the invariant and assertion of exported action `a`, then exited with `a is not an exported action of any isolate`. Python Ivy exited successfully. GoIvy recorded the match on the isolate copy and checked for it on the outer module.
+
+Isolates now report a selected export to their enclosing checks. `TestCheckSelectedExportAcrossIsolates` verifies a successful match and a subsequent file in which the action is missing. The rebuilt checker also reports `OK` on the original input.

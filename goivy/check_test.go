@@ -12,6 +12,20 @@ import (
 	"testing"
 )
 
+func TestCheckSelectedExportAcrossIsolates(t *testing.T) {
+	const source = "#lang ivy1.7\nvar p : bool\nafter init { p := true }\nexport action a = { assert p }\ninvariant p\n"
+	cfg := NewConfig()
+	cfg.CheckedAction = "a"
+	if err := StartSourceWithConfig("selected.ivy", source, cfg); err != nil || !cfg.CheckedActionFound {
+		t.Errorf("checking exported action a: found = %v, error = %v", cfg.CheckedActionFound, err)
+	}
+	other := strings.Replace(source, "action a =", "action b =", 1)
+	err := StartSourceWithConfig("other.ivy", other, cfg)
+	if err == nil || !strings.Contains(err.Error(), "a is not an exported action") || cfg.CheckedActionFound {
+		t.Errorf("checking missing action a: found = %v, error = %v", cfg.CheckedActionFound, err)
+	}
+}
+
 // --- BaseChecker tests ---
 
 func TestBaseCheckerCreate(t *testing.T) {

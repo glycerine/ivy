@@ -784,7 +784,9 @@ func GetCheckedActions(mod *Module) []string {
 	if cact != "" && !mod.PublicActions.Get(cact) {
 		return nil
 	}
-	mod.Cfg.CheckedActionFound = true
+	for cfg := mod.Cfg; cfg != nil; cfg = cfg.parentCheck {
+		cfg.CheckedActionFound = true
+	}
 	if cact != "" {
 		return []string{cact}
 	}
@@ -1406,6 +1408,7 @@ func startLoaded(filename string, cfg *Config, load func(mod *Module) error) err
 	// Reset the flag in case the caller is reusing a Config across runs.
 	cfg.SomeBounded = false
 	cfg.UsedSorry = false
+	cfg.CheckedActionFound = false
 
 	mod := New()
 	mod.Cfg = cfg
