@@ -37,6 +37,30 @@ func TestTacticChoiceIncludesCompiledExport(t *testing.T) {
 	}
 }
 
+func TestUPDRTracksExportBackToInitialFrame(t *testing.T) {
+	src := "#lang ivy1.7\nvar p:bool\nafter init { p := true }\nexport action step = { p := false }\ninvariant p\n"
+	mod, err := goivy.IvyFromString(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag := goivy.NewAnalysisGraph(mod)
+	initial := ag.AddInitialState(mod.InitCond, nil)
+	bad := &goivy.LogicNot{Body: mod.LabeledConjs[0].Formula.(goivy.Expr)}
+	tactic := &goivy.UPDR{TC: goivy.NewTacticsContext(ag, mod), MaxFrames: 4, MaxGoalSteps: 12}
+	proved, err := tactic.Apply(&goivy.ProofGoal{Formula: bad, Node: initial})
+	if proved || err == nil || !strings.Contains(err.Error(), "counterexample reaches initial state") {
+		t.Fatalf("expected a counterexample, got proved=%t, error=%v", proved, err)
+	}
+	post := ag.LastState()
+	if post.Pred != initial {
+		t.Fatal("successor lost its predecessor in the graph")
+	}
+	witness := ag.BMC(post, bad, nil, nil)
+	if witness == nil || len(witness.States) != 3 || witness.States[1].ArgNode != initial {
+		t.Fatal("expected the unbounded witness to include initialization and the exported step")
+	}
+}
+
 // TestUPDR_InductiveWithInitializer compiles a real .ivy spec through
 // the full pipeline (parse → compile → tactics.UPDR) and verifies the
 // UPDR tactic reports that the conjecture is inductive.

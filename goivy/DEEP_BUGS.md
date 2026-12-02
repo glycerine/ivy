@@ -343,3 +343,9 @@ Checked execution now returns that error before adding a successor. `TestGraphAc
 **Fixed.** In Ivy 1.7, an initializer set `p := true` and an exported action set `p := false`. Python's checker found the invariant violation. A one-step search over Go's UPDR action found no violation. The tactic looked up the source name `step` after isolate compilation had installed its public body under `ext:step`.
 
 The proof tactics now take their branches from the compiled isolate's public actions. Before isolate construction they use the explicit export declarations. An unavailable body produces a diagnostic. `TestTacticChoiceIncludesCompiledExport` checks reachability for both assignments and the diagnostic for a missing body.
+
+## UPDR could not recognize a reachable initial frame
+
+**Fixed.** A one-step invariant violation exhausted UPDR's goal budget. Executing an action copied the predecessor when converting the result back from the interpreter. The tactic walked to a detached copy of its initial frame. Reconstructing the full bounded-model-checking witness could also panic while looking for an action named `init` on that copied history.
+
+State conversion now reuses the original predecessor for action steps and initialization. `TestUPDRTracksExportBackToInitialFrame` checks that the tactic reaches the initial frame and that the witness contains initialization followed by the violating export.

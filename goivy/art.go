@@ -995,7 +995,9 @@ func (ag *AnalysisGraph) postStateNamed(checkPrecond bool, actionName string, op
 		return nil, err
 	}
 
-	s := InterpToArtState(interpPost)
+	// The predecessor is already a node of this graph. Proof tactics walk
+	// back to that node and refine its clauses in place.
+	s := interpToArtMemo(interpPost, map[*InterpState]*State{interpPre: preState})
 	s.Action = op
 	s.ActionName = actionName
 	if abstractor != nil {
@@ -2144,7 +2146,7 @@ func (ag *AnalysisGraph) AddInitialState(ic *Clauses, abstractor Abstractor) *St
 			} else {
 				s2interp.Action = env
 				s2interp.ActionName = "init"
-				s2 := InterpToArtState(s2interp)
+				s2 := interpToArtMemo(s2interp, map[*InterpState]*State{interpState: s})
 				s2.Prov = actionAppExpr
 				ag.Add(s2, nil)
 				if abstractor != nil {
