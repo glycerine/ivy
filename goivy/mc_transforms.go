@@ -33,7 +33,7 @@ func elimIteWithFinite(expr Expr, cnsts *[]Expr, iteCtr *int64, isFinite func(So
 			cElim := elimIteWithFinite(t.Cond, cnsts, iteCtr, isFinite)
 			eqThen := elimIteWithFinite(&Eq{T1: v, T2: t.Then}, cnsts, iteCtr, isFinite)
 			eqElse := elimIteWithFinite(&Eq{T1: v, T2: t.Else}, cnsts, iteCtr, isFinite)
-			*cnsts = append(*cnsts, &LogicIte{Cond: cElim, Then: eqThen, Else: eqElse})
+			*cnsts = append(*cnsts, NewIteUnchecked(cElim, eqThen, eqElse))
 			return v
 		}
 	case *Eq:
@@ -42,7 +42,7 @@ func elimIteWithFinite(expr Expr, cnsts *[]Expr, iteCtr *int64, isFinite func(So
 				cElim := elimIteWithFinite(ite.Cond, cnsts, iteCtr, isFinite)
 				eqThen := elimIteWithFinite(&Eq{T1: t.T1, T2: ite.Then}, cnsts, iteCtr, isFinite)
 				eqElse := elimIteWithFinite(&Eq{T1: t.T1, T2: ite.Else}, cnsts, iteCtr, isFinite)
-				return &LogicIte{Cond: cElim, Then: eqThen, Else: eqElse}
+				return NewIteUnchecked(cElim, eqThen, eqElse)
 			}
 		}
 	}

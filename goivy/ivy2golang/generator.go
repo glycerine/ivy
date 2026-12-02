@@ -6709,7 +6709,8 @@ func (g *Generator) simplifyActionGeneratorGuardShapeAt(expr goivy.Expr, topLeve
 		thenExpr := g.simplifyActionGeneratorGuardShapeAt(n.Then, false)
 		elseExpr := g.simplifyActionGeneratorGuardShapeAt(n.Else, false)
 		if cond != n.Cond || thenExpr != n.Then || elseExpr != n.Else {
-			out := &goivy.LogicIte{Base: n.Base, Cond: cond, Then: thenExpr, Else: elseExpr}
+			out := goivy.NewIteUnchecked(cond, thenExpr, elseExpr)
+			out.Base = n.Base
 			return out
 		}
 	case *goivy.ForAll:

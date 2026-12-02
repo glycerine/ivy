@@ -124,7 +124,7 @@ func Z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable) (Expr, error) {
 			if len(args) != 3 {
 				return nil, fmt.Errorf("z3_to_formula: ITE with %d args", len(args))
 			}
-			return &LogicIte{Cond: args[0], Then: args[1], Else: args[2]}, nil
+			return NewIte(args[0], args[1], args[2])
 
 		case smt.DeclTrue:
 			return True, nil

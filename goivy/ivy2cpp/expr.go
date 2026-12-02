@@ -1099,7 +1099,7 @@ func replaceExprExact(expr, target, replacement goivy.Expr) goivy.Expr {
 		thenExpr := replaceExprExact(n.Then, target, replacement)
 		elseExpr := replaceExprExact(n.Else, target, replacement)
 		if cond != n.Cond || thenExpr != n.Then || elseExpr != n.Else {
-			return &goivy.LogicIte{ISort: n.ISort, Cond: cond, Then: thenExpr, Else: elseExpr}
+			return goivy.NewIteUnchecked(cond, thenExpr, elseExpr)
 		}
 		return expr
 	case *goivy.ForAll:

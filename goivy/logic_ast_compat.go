@@ -67,7 +67,7 @@ func (e *Eq) Clone(args []Node) Node {
 
 func (t *LogicIte) Args() []Node { return []Node{t.Cond, t.Then, t.Else} }
 func (t *LogicIte) Clone(args []Node) Node {
-	return &LogicIte{ISort: t.ISort, Cond: args[0].(Expr), Then: args[1].(Expr), Else: args[2].(Expr)}
+	return NewIteUnchecked(args[0].(Expr), args[1].(Expr), args[2].(Expr))
 }
 
 func (n *LogicNot) Args() []Node { return []Node{n.Body} }

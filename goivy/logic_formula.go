@@ -80,7 +80,13 @@ func NewIte(cond, then_, else_ Expr) (*LogicIte, error) {
 	if !t1Top && !t2Top && !s1.Equal(s2) {
 		return nil, &SortError{Msg: fmt.Sprintf("Ite then and else terms must have same sort: %s, %s", then_, else_)}
 	}
-	return &LogicIte{ISort: then_.NodeSort(), Cond: cond, Then: then_, Else: else_}, nil
+	return NewIteUnchecked(cond, then_, else_), nil
+}
+
+// NewIteUnchecked rebuilds a conditional from already typed children.
+// Cache its branch sort so nested conditionals have constant-time sort lookup.
+func NewIteUnchecked(cond, then_, else_ Expr) *LogicIte {
+	return &LogicIte{ISort: then_.NodeSort(), Cond: cond, Then: then_, Else: else_}
 }
 
 func (t *LogicIte) NodeSort() Sort   { return t.ISort }

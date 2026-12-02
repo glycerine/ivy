@@ -173,3 +173,9 @@ Native sort recognition now uses the array sort parser. `TestCheckNamedNativeArr
 **Fixed.** Go reported `OK` for an Ivy invariant using an addition declared to return eight bits from two-bit operands. The backend computed a two-bit value. Isolate construction checked only the sort names and treated errors as warnings. The separate compatibility check also compared only the kind of each sort, so two bit vectors of different widths appeared equal.
 
 Isolate construction now invokes each explicitly interpreted operator with typed arguments and requires its actual result sort to equal the declared range. The first error stops checking. Modules with only sort interpretations skip solver creation for this check. `TestIsolateValidatesNativeOperatorSignatures` covers valid addition and unary minus, mismatched widths, abstract sorts, argument count, and function versus relation lookup. The native and classic Z3 backends pass the regression, and Python and Go emit matching domain and range trace events.
+
+## Rewriting a conditional erased its result sort
+
+**Fixed.** Quantifier normalization and second-order substitution rebuilt typed conditionals with a nil sort. A predicate expecting an unrelated type then accepted the rewritten conditional. Cloning with new branches could also retain the old type, and solver translation and model-checking transformations could create conditionals with no type.
+
+Rebuilt conditionals now cache the sort of their new then-branch, as Python does. Sort lookup stays constant-time for nested conditionals. `TestIteSortAfterRewriting` exercises the invalid application, branch replacement, and the Boolean constraint introduced by conditional elimination. `TestZ3ConditionalRetainsOperandSort` checks a conditional translated back from the solver.

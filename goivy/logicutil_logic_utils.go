@@ -342,7 +342,7 @@ func ExpandAbbrevs(f Expr) Expr {
 		if ite, ok := t.T2.(*LogicIte); ok {
 			thenp := ExpandAbbrevs(&LogicIff{T1: t.T1, T2: ite.Then})
 			elsep := ExpandAbbrevs(&LogicIff{T1: t.T1, T2: ite.Else})
-			return ExpandAbbrevs(&LogicIte{Cond: ite.Cond, Then: thenp, Else: elsep})
+			return ExpandAbbrevs(NewIteUnchecked(ite.Cond, thenp, elsep))
 		}
 		// Note: Python has is_true/is_false shortcuts here but they are
 		// dead code (missing return statements). We faithfully omit them.
@@ -578,7 +578,7 @@ func cloneNode(n Expr, children []Expr) Expr {
 		}
 	case *LogicIte:
 		if len(children) >= 3 {
-			return &LogicIte{ISort: t.ISort, Cond: children[0], Then: children[1], Else: children[2]}
+			return NewIteUnchecked(children[0], children[1], children[2])
 		}
 	case *Apply:
 		// Matches Python Apply.clone(args) = Apply(self.func, *args).
@@ -1678,11 +1678,7 @@ func NormalizeQuantifiers(t Expr) Expr {
 		return &Eq{T1: NormalizeQuantifiers(n.T1), T2: NormalizeQuantifiers(n.T2)}
 
 	case *LogicIte:
-		return &LogicIte{
-			Cond: NormalizeQuantifiers(n.Cond),
-			Then: NormalizeQuantifiers(n.Then),
-			Else: NormalizeQuantifiers(n.Else),
-		}
+		return NewIteUnchecked(NormalizeQuantifiers(n.Cond), NormalizeQuantifiers(n.Then), NormalizeQuantifiers(n.Else))
 
 	case *LogicNot:
 		return &LogicNot{Body: NormalizeQuantifiers(n.Body)}
@@ -1848,7 +1844,7 @@ func substituteApplyChildren(t Expr, subs map[NodeKey]SubstituteApplyFunc) Expr 
 		c := substituteApplyRec(n.Cond, subs)
 		th := substituteApplyRec(n.Then, subs)
 		el := substituteApplyRec(n.Else, subs)
-		return &LogicIte{Cond: c, Then: th, Else: el}
+		return NewIteUnchecked(c, th, el)
 
 	case *LogicNot:
 		b := substituteApplyRec(n.Body, subs)

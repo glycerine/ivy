@@ -446,7 +446,7 @@ func ToAiger(mod *Module, method string) (*ToAigerResult, error) {
 		curvalV := NewConst("curval"+v.Name, v.CSort)
 		initChoice := NewConst("initchoice"+v.Name, v.CSort)
 		extraDefs = append(extraDefs, NewIvyDefinition(curvalV,
-			&LogicIte{Cond: initVar, Then: v, Else: initChoice}))
+			NewIteUnchecked(initVar, v, initChoice)))
 	}
 	allDefs3 := append(trans.Defs, extraDefs...)
 	trans = NewClauses(trans.Fmlas, allDefs3, trans.Annot)

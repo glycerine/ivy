@@ -248,6 +248,59 @@ func TestLogicIteBadCond(t *testing.T) {
 	}
 }
 
+func TestIteSortAfterRewriting(t *testing.T) {
+	value := &UninterpretedSort{Name: "value"}
+	other := &UninterpretedSort{Name: "other"}
+	a, b := NewConst("a", value), NewConst("b", value)
+	c := NewConst("c", Boolean)
+	f := NewConst("f", logicMustFuncSort(t, value, value))
+	ite, err := NewIte(c, MustApply(f, a), b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherOnly := NewConst("p", LogicRelationSort([]Sort{other}))
+	for name, expr := range map[string]Expr{
+		"normalized": NormalizeQuantifiers(ite),
+		"substituted": SubstituteApply(ite, map[NodeKey]SubstituteApplyFunc{
+			Key(f): func(args []Expr) Expr { return args[0] },
+		}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := NewApply(otherOnly, expr); err == nil {
+				t.Error("an application expecting sort other accepted the rewritten value")
+			}
+			if !SortEqual(expr.NodeSort(), value) {
+				t.Errorf("rewritten sort = %v, want value", expr.NodeSort())
+			}
+		})
+	}
+	cloned := ite.Clone([]Node{c, True, False}).(Expr)
+	if !SortEqual(cloned.NodeSort(), Boolean) {
+		t.Errorf("sort after cloning with Boolean branches = %v", cloned.NodeSort())
+	}
+	var constraints []Expr
+	var counter int64
+	ElimIte(ite, &constraints, &counter)
+	if len(constraints) != 1 || !SortEqual(constraints[0].NodeSort(), Boolean) {
+		t.Errorf("expected a Boolean constraint for the eliminated conditional, got %v", constraints)
+	}
+}
+
+func TestZ3ConditionalRetainsOperandSort(t *testing.T) {
+	s := NewSolver(nil, nil)
+	defer s.Close()
+	ctx := s.tr.Ctx
+	input := ctx.Ite(ctx.Const("c", ctx.BoolSort()), ctx.IntVal(1), ctx.IntVal(2))
+	got, err := Z3ToFormula(input, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ite, ok := got.(*LogicIte)
+	if !ok || !SortEqual(ite.NodeSort(), ite.Then.NodeSort()) {
+		t.Fatalf("translated conditional = %v, sort = %v", got, got.NodeSort())
+	}
+}
+
 func TestLogicGloballyEventually(t *testing.T) {
 	S := &UninterpretedSort{Name: "S"}
 	X, _ := NewVariable("X", S)
