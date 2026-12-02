@@ -457,19 +457,37 @@ func SubstituteZ3(ctx *smt.Z3Context, t smt.Z3Expr, pairs [][2]smt.Z3Expr) smt.Z
 // Corresponds to Python's range_sort_bounds_to_z3.
 func (s *Solver) RangeSortBoundsToZ3(rs *RangeSort) (lb, ub smt.Z3Expr, err error) {
 	xtracer.Trace("ivy_solver.py:299 range_sort_bounds_to_z3() ENTER")
-	// Parse the lower bound
-	lbVal, err := strconv.ParseInt(rs.LbString(), 10, 64)
+	ctx := s.tr.Ctx
+	integer := ctx.IntSort()
+	lb, err = nativeIntegerNumeral(ctx, rs.LbString(), integer)
 	if err != nil {
-		return smt.Z3Expr{}, smt.Z3Expr{}, fmt.Errorf("range sort lower bound %q is not an integer: %w", rs.LbString(), err)
+		return smt.Z3Expr{}, smt.Z3Expr{}, fmt.Errorf("range sort lower bound: %w", err)
 	}
-
-	// Parse the upper bound
-	ubVal, err := strconv.ParseInt(rs.UbString(), 10, 64)
+	if rs.Ub.IsNumeral() {
+		ub, err = nativeIntegerNumeral(ctx, rs.UbString(), integer)
+	} else {
+		// Python translates a parameter bound without clamping it to the
+		// range it defines. Keep the compiled parameter and its sort.
+		saved := s.HandleRangeSorts
+		s.HandleRangeSorts = false
+		defer func() { s.HandleRangeSorts = saved }()
+		ub, err = s.tr.TermToZ3(rangeBoundTerm(rs.Ub, rs))
+	}
 	if err != nil {
-		return smt.Z3Expr{}, smt.Z3Expr{}, fmt.Errorf("range sort upper bound %q is not an integer: %w", rs.UbString(), err)
+		return smt.Z3Expr{}, smt.Z3Expr{}, fmt.Errorf("range sort upper bound: %w", err)
 	}
+	return lb, ub, nil
+}
 
-	return s.tr.Ctx.IntVal(lbVal), s.tr.Ctx.IntVal(ubVal), nil
+func rangeBoundTerm(bound NumeralOrCompiledBound, sort Sort) Expr {
+	switch b := bound.(type) {
+	case CompiledBound:
+		return b.Expr
+	case *CompiledBound:
+		return b.Expr
+	default:
+		return NewConst(bound.BoundString(), sort)
+	}
 }
 
 // RangeSortClampedArith returns a Z3 expression for clamped arithmetic on
@@ -604,7 +622,7 @@ func (s *Solver) Functions(name string) any {
 //   - kind: "sort", "relation", or "function"
 //
 // Returns any: Sort for sort lookups, NativeFunc for function/relation
-// lookups, or nil if no native interpretation.
+// lookups, an error for invalid bounds, or nil if no native interpretation.
 func (s *Solver) LookupNative(thing *Const, table func(string) any, kind string) any {
 	//xtracer.Trace("ivy_solver.py:312 lookup_native() ENTER name=%s kind=%s", thing.Name, kind)
 	if s.sig == nil {
@@ -726,8 +744,10 @@ func (s *Solver) lookupPolymorphicNative(sym *Const, table func(string) any) any
 
 	// Python line 327-336: if handle_range_sorts and isinstance(itp, RangeSort):
 	if rs, ok := interp.(*RangeSort); ok && s.HandleRangeSorts {
-		lb := ctx.IntVal(parseInt64(rs.LbString()))
-		ub := ctx.IntVal(parseInt64(rs.UbString()))
+		lb, ub, err := s.RangeSortBoundsToZ3(rs)
+		if err != nil {
+			return err
+		}
 		switch name {
 		case "+":
 			return NativeFunc(func(args ...smt.Z3Expr) smt.Z3Expr {
@@ -1310,12 +1330,6 @@ func sortToName(s Sort) string {
 		return st.Name
 	}
 	return fmt.Sprint(s)
-}
-
-// parseInt64 parses a string to int64, returning 0 on error.
-func parseInt64(s string) int64 {
-	v, _ := strconv.ParseInt(s, 10, 64)
-	return v
 }
 
 // --- Batch 2.1/2.2 helper functions ---

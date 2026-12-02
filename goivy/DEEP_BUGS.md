@@ -205,3 +205,9 @@ Literals that fit a signed machine word keep the existing fast path. Larger lite
 **Fixed.** Both a fresh translator and an interpolation translator returned a three-bit sort owned by the parent solver’s context. Native operator lookup also used the parent’s context. Combining those handles with local formulas violated the solver API’s context-ownership requirement.
 
 Each translator now binds native lookup to its own cache and context. Binary interpolation uses that same binding for clause translation. `TestPrivateTranslatorsOwnNativeSortsAndOperations` checks handle ownership before proving three-bit wraparound in each context. Both native backends pass.
+
+## Range arithmetic and quantifiers used incorrect bounds
+
+**Fixed.** Over the range from 9223372036854775808 through 9223372036854775811, Go proved that adding the minimum to itself yielded 9223372036854775807. It also proved that a value below the minimum existed. Range arithmetic truncated the bounds to signed 64-bit values, and quantifiers discarded bounds that failed conversion. For a parameterized upper bound such as `{0..hi}`, arithmetic substituted zero for `hi`.
+
+Arithmetic, literals, and quantifier guards now use the exact integer limits and preserve the compiled expression for a symbolic maximum. An invalid bound stops checking even when it occurs only in an implicit type constraint. `TestCheckerUsesDeclaredRangeBounds` covers wide, hexadecimal, quoted, symbolic, and malformed bounds with both successful and failing properties.

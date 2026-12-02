@@ -533,8 +533,8 @@ func (s *Solver) rangeConstraintsForSymbol(sym Expr) []Expr {
 		return nil
 	}
 	var constraints []Expr
-	lb := NewConst(rs.LbString(), rng)
-	ub := NewConst(rs.UbString(), rng)
+	lb := rangeBoundTerm(rs.Lb, rng)
+	ub := rangeBoundTerm(rs.Ub, rng)
 	ltSort := LogicRelationSort([]Sort{rng, rng})
 	lt := NewConst("<", ltSort)
 	// Lower bound: ¬(term < lb)
@@ -563,7 +563,7 @@ func (s *Solver) typeConstraints(syms []Expr) ([]smt.Z3Expr, error) {
 		for _, tc := range s.natConstraintForSymbol(sym) {
 			ztc, err := s.formulaToZ3Closed(tc)
 			if err != nil {
-				continue
+				return nil, err
 			}
 			res = append(res, ztc)
 		}
@@ -574,17 +574,16 @@ func (s *Solver) typeConstraints(syms []Expr) ([]smt.Z3Expr, error) {
 	// to avoid double-clamping (the constraint IS the bound, don't clamp again).
 	saved := s.HandleRangeSorts
 	s.HandleRangeSorts = false
+	defer func() { s.HandleRangeSorts = saved }()
 	for _, sym := range syms {
 		for _, tc := range s.rangeConstraintsForSymbol(sym) {
 			ztc, err := s.formulaToZ3Closed(tc)
 			if err != nil {
-				continue
+				return nil, err
 			}
 			res = append(res, ztc)
 		}
 	}
-	s.HandleRangeSorts = saved
-
 	return res, nil
 }
 
@@ -678,7 +677,7 @@ func (s *Solver) formulaToZ3Closed(fmla Expr) (smt.Z3Expr, error) {
 	if _, isDef := fmla.(*LogicDefinition); isDef {
 		return s.tr.Ctx.ForAll(z3Vars, z3Formula), nil
 	}
-	return s.forall(freeVars, z3Vars, z3Formula), nil
+	return s.tr.forall(freeVars, z3Vars, z3Formula)
 }
 
 // conjToZ3 translates a conjunction to Z3 without HASH trace.
@@ -699,12 +698,6 @@ func (s *Solver) conjToZ3(fmla Expr) (smt.Z3Expr, error) {
 		return s.tr.Ctx.And(z3Args...), nil
 	}
 	return s.formulaToZ3Closed(fmla)
-}
-
-// forall wraps a Z3 body in ForAll with quant constraints (nat/range bounds).
-// Delegates to the solver's translator. Used by formulaToZ3Closed.
-func (s *Solver) forall(vars []*LogicVariable, z3Vars []smt.Z3Expr, z3Body smt.Z3Expr) smt.Z3Expr {
-	return s.tr.forall(vars, z3Vars, z3Body)
 }
 
 // NotClausesToZ3 negates a Clauses and converts to Z3.

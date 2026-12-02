@@ -98,10 +98,10 @@ func (t *Translator) SolverName(name string, sort Sort) string {
 // quantConstraints generates Z3 constraints for quantifier-bound variables
 // based on their sort (nat non-negativity, range sort bounds).
 // Matches Python quant_constraints (ivy_solver.py:557-568).
-func (t *Translator) quantConstraints(vars []*LogicVariable, z3Vars []smt.Z3Expr) []smt.Z3Expr {
+func (t *Translator) quantConstraints(vars []*LogicVariable, z3Vars []smt.Z3Expr) ([]smt.Z3Expr, error) {
 	xtracer.Trace("ivy_solver.py:545 quant_constraints() ENTER nvars=%d", len(vars))
 	if t.s == nil || t.s.sig == nil {
-		return nil
+		return nil, nil
 	}
 	var cnstrs []smt.Z3Expr
 	for i, v := range vars {
@@ -118,36 +118,42 @@ func (t *Translator) quantConstraints(vars []*LogicVariable, z3Vars []smt.Z3Expr
 		case *RangeSort:
 			if t.s.HandleRangeSorts {
 				lb, ub, err := t.s.RangeSortBoundsToZ3(itpVal)
-				if err == nil {
-					cnstrs = append(cnstrs, t.Ctx.Le(lb, z3Vars[i]))
-					cnstrs = append(cnstrs, t.Ctx.Le(z3Vars[i], ub))
+				if err != nil {
+					return nil, err
 				}
+				cnstrs = append(cnstrs, t.Ctx.Le(lb, z3Vars[i]), t.Ctx.Le(z3Vars[i], ub))
 			}
 		}
 	}
-	return cnstrs
+	return cnstrs, nil
 }
 
 // forall wraps a Z3 body in ForAll with quant constraints (nat/range bounds).
 // Matches Python's forall (ivy_solver.py:572-577).
-func (t *Translator) forall(vars []*LogicVariable, z3Vars []smt.Z3Expr, z3Body smt.Z3Expr) smt.Z3Expr {
+func (t *Translator) forall(vars []*LogicVariable, z3Vars []smt.Z3Expr, z3Body smt.Z3Expr) (smt.Z3Expr, error) {
 	xtracer.Trace("ivy_solver.py:560 forall() ENTER nvars=%d", len(vars))
-	cnstrs := t.quantConstraints(vars, z3Vars)
+	cnstrs, err := t.quantConstraints(vars, z3Vars)
+	if err != nil {
+		return smt.Z3Expr{}, err
+	}
 	if len(cnstrs) > 0 {
 		z3Body = t.Ctx.Implies(t.Ctx.And(cnstrs...), z3Body)
 	}
-	return t.Ctx.ForAll(z3Vars, z3Body)
+	return t.Ctx.ForAll(z3Vars, z3Body), nil
 }
 
 // exists wraps a Z3 body in Exists with quant constraints (nat/range bounds).
 // Matches Python's exists (ivy_solver.py:579-584).
-func (t *Translator) exists(vars []*LogicVariable, z3Vars []smt.Z3Expr, z3Body smt.Z3Expr) smt.Z3Expr {
+func (t *Translator) exists(vars []*LogicVariable, z3Vars []smt.Z3Expr, z3Body smt.Z3Expr) (smt.Z3Expr, error) {
 	xtracer.Trace("ivy_solver.py:567 exists() ENTER nvars=%d", len(vars))
-	cnstrs := t.quantConstraints(vars, z3Vars)
+	cnstrs, err := t.quantConstraints(vars, z3Vars)
+	if err != nil {
+		return smt.Z3Expr{}, err
+	}
 	if len(cnstrs) > 0 {
 		z3Body = t.Ctx.And(append(cnstrs, z3Body)...)
 	}
-	return t.Ctx.Exists(z3Vars, z3Body)
+	return t.Ctx.Exists(z3Vars, z3Body), nil
 }
 
 // Eq is for custom equality (e.g., MyEq with True/False optimization).
@@ -201,20 +207,15 @@ func (t *Translator) numeralValue(name string, sort Sort) (smt.Z3Expr, error) {
 		return result, nil
 	}
 
-	cleanName := name
-	if len(cleanName) >= 2 && cleanName[0] == '"' && cleanName[len(cleanName)-1] == '"' {
-		cleanName = cleanName[1 : len(cleanName)-1]
-	}
-
 	switch z3sort.Kind() {
 	case smt.SortSeq:
-		return t.Ctx.StringVal(cleanName), nil
+		return t.Ctx.StringVal(numeralText(name)), nil
 	case smt.SortInt, smt.SortBV, smt.SortReal:
 	default:
 		return smt.Z3Expr{}, fmt.Errorf("cannot cast numeral %q to sort %s", name, sortName)
 	}
 
-	val, err := nativeIntegerNumeral(t.Ctx, cleanName, z3sort)
+	val, err := nativeIntegerNumeral(t.Ctx, name, z3sort)
 	if err != nil {
 		return smt.Z3Expr{}, err
 	}
@@ -222,23 +223,32 @@ func (t *Translator) numeralValue(name string, sort Sort) (smt.Z3Expr, error) {
 	if t.s != nil && t.s.sig != nil && t.s.HandleRangeSorts {
 		if itp, ok := t.s.sig.Interp.Get2(sortName); ok {
 			if rs, isRS := itp.(*RangeSort); isRS {
-				lb, ub, err2 := t.s.RangeSortBoundsToZ3(rs)
-				if err2 == nil {
-					val = t.Ctx.Ite(t.Ctx.Lt(val, lb), lb, t.Ctx.Ite(t.Ctx.Lt(ub, val), ub, val))
+				lb, ub, err := t.s.RangeSortBoundsToZ3(rs)
+				if err != nil {
+					return smt.Z3Expr{}, err
 				}
+				val = t.Ctx.Ite(t.Ctx.Lt(val, lb), lb, t.Ctx.Ite(t.Ctx.Lt(ub, val), ub, val))
 			}
 		}
 	}
 	return val, nil
 }
 
+func numeralText(name string) string {
+	if len(name) >= 2 && name[0] == '"' && name[len(name)-1] == '"' {
+		return name[1 : len(name)-1]
+	}
+	return name
+}
+
 func nativeIntegerNumeral(ctx *smt.Z3Context, name string, sort smt.Z3Sort) (smt.Z3Expr, error) {
-	value, err := strconv.ParseInt(name, 0, 64)
+	digits := numeralText(name)
+	value, err := strconv.ParseInt(digits, 0, 64)
 	if err == nil {
 		return ctx.IntValOfSort(value, sort), nil
 	}
 	if errors.Is(err, strconv.ErrRange) {
-		if wide, ok := new(big.Int).SetString(name, 0); ok {
+		if wide, ok := new(big.Int).SetString(digits, 0); ok {
 			return ctx.NumeralOfSort(wide.String(), sort), nil
 		}
 	}
@@ -631,6 +641,9 @@ func (t *Translator) translateCore(n Expr, caller string) (smt.Z3Expr, error) {
 
 			// Cache miss: try lookup_native (Python lines 500-508)
 			if result := t.LookupNative(c.Name, c.CSort, "function"); result != nil {
+				if err, ok := result.(error); ok {
+					return smt.Z3Expr{}, err
+				}
 				if nativeFn, ok := result.(func(args ...smt.Z3Expr) smt.Z3Expr); ok {
 					t.cache.nativeFuncs[key] = nativeFn
 					args := make([]smt.Z3Expr, len(node.Terms))
@@ -835,6 +848,9 @@ func (t *Translator) atomToZ3(app *Apply) (smt.Z3Expr, error) {
 
 	// Python line 521: rel = lookup_native(atom.relname, relations, "relation")
 	if result := t.LookupNative(c.Name, c.CSort, "relation"); result != nil {
+		if err, ok := result.(error); ok {
+			return smt.Z3Expr{}, err
+		}
 		if nativeFn, ok := result.(func(args ...smt.Z3Expr) smt.Z3Expr); ok {
 			t.cache.z3_predicates[predKey] = nativeFn
 			return t.applyZ3Func(nativeFn, app.Terms) // in atomToZ3 here.
@@ -1604,12 +1620,12 @@ func (t *Translator) translateQuantifierWithConstraints(isForall bool, variables
 		if !addConstraints {
 			return t.Ctx.ForAll(bound, zBody), nil
 		}
-		return t.forall(variables, bound, zBody), nil
+		return t.forall(variables, bound, zBody)
 	}
 	if !addConstraints {
 		return t.Ctx.Exists(bound, zBody), nil
 	}
-	return t.exists(variables, bound, zBody), nil
+	return t.exists(variables, bound, zBody)
 }
 
 // --- Convenience functions ---

@@ -611,6 +611,37 @@ func TestRangeSortBounds_NotRangeSort(t *testing.T) {
 	}
 }
 
+func TestCheckerUsesDeclaredRangeBounds(t *testing.T) {
+	const wide = "9223372036854775808..9223372036854775811"
+	for _, tc := range []struct {
+		name, bounds, claim, diagnostic string
+	}{
+		{"clamp below minimum", wide, "(0:t) = (9223372036854775808:t)", ""},
+		{"saturating addition", wide, "(9223372036854775808:t) + (9223372036854775808:t) = (9223372036854775811:t)", ""},
+		{"wrong sum", wide, "(9223372036854775808:t) + (9223372036854775808:t) = (9223372036854775807:t)", "failed checks: 1"},
+		{"no value below minimum", wide, "exists X:t. X < (9223372036854775808:t)", "failed checks: 1"},
+		{"hex bounds", "0xA..0xC", "(0:t) = (10:t)", ""},
+		{"quoted bounds", `"0".."4"`, "(9:t) = (4:t)", ""},
+		{"symbolic maximum", "0..hi", "(1:t) + (2:t) = (0:t)", "failed checks: 1"},
+		{"quantified symbolic maximum", "0..hi", "exists X:t. X > hi", "failed checks: 1"},
+		{"symbolic minimum", "lo..4", "exists X:t. X = X", "lower bound"},
+		{"malformed maximum", "0..0xfz", "(1:t) = (1:t)", "0xfz"},
+		{"malformed implicit bound", "0..0xfz", "p(x) | ~p(x)", "0xfz"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "#lang ivy1.7\ntype t\ninterpret t -> {" + tc.bounds + "}\nindividual x:t\nrelation p(X:t)\nproperty " + tc.claim + "\n"
+			err := StartSourceWithConfig("range.ivy", src, NewConfig())
+			if tc.diagnostic == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.diagnostic) {
+				t.Fatalf("got %v, want %s", err, tc.diagnostic)
+			}
+		})
+	}
+}
+
 // ============================================================
 // Phase 8g: Variable naming :sort_name (7.3.9)
 // ============================================================
