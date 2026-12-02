@@ -31,6 +31,22 @@ func TestCompileExplicitNativeOperators(t *testing.T) {
 	}
 }
 
+func TestCheckNativeSortNames(t *testing.T) {
+	for _, name := range []string{"bv", "strbv", "intbv", "array", "array[2]"} {
+		t.Run(name, func(t *testing.T) {
+			src := "#lang ivy1.7\ntype t\ninterpret t -> " + name + "\nproperty (0:t) = (0:t)\n"
+			err := StartSourceWithConfig("bad_sort.ivy", src, NewConfig())
+			if err == nil || !strings.Contains(err.Error(), "line 3: error: "+name+" not a native sort") {
+				t.Fatalf("got %v, want a located invalid native sort error", err)
+			}
+		})
+	}
+	const tagged = "#lang ivy1.7\ntype t\ninterpret t -> intbv[tag][4]\nproperty (15:t) + (1:t) = (0:t)\n"
+	if err := StartSourceWithConfig("tagged_sort.ivy", tagged, NewConfig()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCheckNamedNativeArraySorts(t *testing.T) {
 	const declarations = `#lang ivy1.7
 type idx

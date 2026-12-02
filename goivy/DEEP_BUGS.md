@@ -235,3 +235,9 @@ Model extraction now reads exact numeral values from the solver. `TestHerbrandNu
 **Fixed.** Given a goal `p & ~q`, the interpreter picked a predecessor satisfying `p -> q` even when a compatible predecessor followed it. The browser’s PDR step likewise selected a branch requiring `p` for the goal `~p`. Both paths looked only for a syntactically false clause and returned contradictory conjunctions as reachable branches.
 
 Both entry points now check the joint constraints with the solver, preserve predecessor order, and attempt interpolation when every branch is excluded. `TestReverseJoinUsesCompatiblePredecessor` covers one compatible predecessor and none. `TestReverseJoinSelectsReachablePDRBranch` checks the browser’s selected graph node.
+
+## The checker accepted nonexistent native sort names
+
+**Fixed.** A specification declaring `interpret t -> bv` passed checking with `(0:t) = (0:t)`. The compiler accepted the bare name, but the solver silently treated the type as abstract. The same problem affected bare `strbv`, `intbv`, and the unsupported `array` spelling. Go also rejected the valid interpretation `intbv[tag][4]` because it expected every parameter to be an integer.
+
+Native sort recognition now requires the bracketed bit-vector forms and recognizes Ivy’s named array syntax. `TestCheckNativeSortNames` checks the source location for five invalid declarations and proves four-bit wraparound with a tagged interpretation.

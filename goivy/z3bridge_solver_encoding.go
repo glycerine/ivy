@@ -4,6 +4,7 @@ package goivy
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/glycerine/ivy/goivy/smt"
 	"github.com/glycerine/ivy/goivy/xtracer"
@@ -305,20 +306,14 @@ func parseIntParamsNoTrace(name string) (base string, params []int, ok bool) {
 func IsSolverSort(name string) bool {
 	xtracer.Trace("ivy_solver.py:161 is_solver_sort() ENTER name=%s", name)
 	switch name {
-	case "int", "nat", "real", "strlit",
-		"Int", "Bool", "Real", "String": // Z3 capitalized forms
+	case "int", "nat", "real", "strlit":
 		return true
 	}
 	if _, _, ok := ParseArraySortName(name); ok {
 		return true
 	}
-	if base, _, ok := parseIntParamsNoTrace(name); ok {
-		switch base {
-		case "bv", "strbv", "intbv", "array":
-			return true
-		}
-	}
-	return false
+	return strings.HasSuffix(name, "]") && (strings.HasPrefix(name, "bv[") ||
+		strings.HasPrefix(name, "strbv[") || strings.HasPrefix(name, "intbv["))
 }
 
 // IsSolverOp recognizes the relation and function names allowed on the
