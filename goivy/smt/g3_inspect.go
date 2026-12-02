@@ -74,6 +74,12 @@ func (e Z3Expr) IsNumeral() bool {
 	fail(err)
 	return k == api.APIASTNumeral
 }
+
+// NumeralString returns the exact numeric value of a numeral AST.
+func (e Z3Expr) NumeralString() string {
+	return textResult(e.ctx.c.NumeralString(e.c))
+}
+
 func (e Z3Expr) GetId() uint       { return uint(number(e.ctx.c.ASTID(e.c))) }
 func (e Z3Expr) VarIndex() int     { return number(e.ctx.c.VariableIndex(e.c)) }
 func (e Z3Expr) NumArgs() int      { return number(e.ctx.c.ApplicationArgumentCount(e.c)) }

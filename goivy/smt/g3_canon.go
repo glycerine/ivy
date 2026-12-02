@@ -77,7 +77,7 @@ func canonG3Expr(e Z3Expr, binders [][]string, sb *strings.Builder) {
 	switch {
 	case e.IsNumeral():
 		sb.WriteString("(n ")
-		sb.WriteString(textResult(e.ctx.c.NumeralString(e.c)))
+		sb.WriteString(e.NumeralString())
 		sb.WriteByte(')')
 	case e.IsVar():
 		sb.WriteString("(v ")

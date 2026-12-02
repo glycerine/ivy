@@ -113,6 +113,13 @@ func (e Z3Expr) IsNumeral() bool {
 	return r
 }
 
+// NumeralString returns the exact numeric value of a numeral AST.
+func (e Z3Expr) NumeralString() string {
+	value := z3String(z3_get_numeral_string(e.ctx.c, e.c))
+	runtime.KeepAlive(e)
+	return value
+}
+
 // VarIndex returns the de Bruijn index of a bound variable.
 // Only valid if IsVar() is true.
 func (e Z3Expr) VarIndex() int {

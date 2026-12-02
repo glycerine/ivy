@@ -6,6 +6,42 @@ import (
 	"github.com/glycerine/ivy/goivy/smt"
 )
 
+func TestHerbrandNumericValuesRoundTrip(t *testing.T) {
+	for _, tc := range []struct{ native, value string }{
+		{"int", "-7"},
+		{"bv[8]", "255"},
+		{"bv[128]", "340282366920938463463374607431768211455"},
+	} {
+		t.Run(tc.native, func(t *testing.T) {
+			sort := &UninterpretedSort{Name: "t"}
+			sig := NewSig()
+			sig.Sorts.Set("t", sort)
+			sig.Interp.Set("t", tc.native)
+			s := NewSolverFromSig(sig, nil)
+			defer s.Close()
+			x := NewConst("x", sort)
+			want := NewConst(tc.value, sort)
+			m, err := s.GetModelClauses(NewClauses([]Expr{&Eq{T1: x, T2: want}}, nil, nil))
+			if err != nil || m == nil {
+				t.Fatalf("get model: %v, %v", m, err)
+			}
+			h := NewHerbrandModel(s, m.Solver, m.Model, []*Const{x})
+			for _, got := range []Expr{h.EvalConstant(x), h.EvalToConstant(x)} {
+				ok, err := s.tr.Implies(True, &Eq{T1: got, T2: want})
+				if err != nil || !ok {
+					t.Errorf("extracted %v for %s: implied = %v, error = %v", got, tc.value, ok, err)
+				}
+			}
+			if universe := h.SortUniverse(sort); len(universe) != 1 || universe[0].Name != tc.value {
+				t.Errorf("universe = %v, want [%s]", universe, tc.value)
+			}
+			if vals := s.CollectModelValuesZ3(sort, m.Model, x); vals[tc.value] == nil {
+				t.Errorf("collected %v, want %s", vals, tc.value)
+			}
+		})
+	}
+}
+
 func TestHerbrandCheckSkipsWrongSortAssignments(t *testing.T) {
 	sortA := &UninterpretedSort{Name: "A"}
 	sortB := &UninterpretedSort{Name: "B"}

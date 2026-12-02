@@ -200,7 +200,7 @@ func Z3ToFormula(z3expr smt.Z3Expr, vars []*LogicVariable) (Expr, error) {
 
 	// Numeral
 	if z3expr.IsNumeral() {
-		s := z3expr.String()
+		s := z3expr.NumeralString()
 		sort := Z3SortToSort(z3expr.ExprSort())
 		return NewConst(s, sort), nil
 	}
@@ -329,7 +329,7 @@ func collectNumeralsHelper(z3term smt.Z3Expr, result *[]smt.Z3Expr) {
 // Corresponds to Python's from_z3_numeral.
 func FromZ3Numeral(z3term smt.Z3Expr, sort Sort) *Const {
 	xtracer.Trace("ivy_solver.py:877 from_z3_numeral() ENTER sort=%s", sort)
-	name := z3term.String()
+	name := modelValueName(z3term)
 	if len(name) == 0 {
 		return NewConst("0", sort)
 	}

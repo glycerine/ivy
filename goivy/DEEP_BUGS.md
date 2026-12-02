@@ -223,3 +223,9 @@ Term translation now uses the same literal classifier as the Ivy logic layer. `T
 **Fixed.** Go proved `(010:t) = (8:t)` over integers. Python Ivy rejects `010` as malformed and accepts `0o10` for octal eight. The Go parser also rejected valid quoted integer spellings with surrounding whitespace or Unicode decimal digits.
 
 Integer conversion now follows Ivy’s base-prefix rules for both machine-sized and arbitrary-precision values. Zero spellings such as `0_0` remain valid. `TestCheckerNativeIntegerLiteralSyntax` exercises positive and negative cases for both integers and bit vectors.
+
+## Counterexample values became unrelated symbols when reused
+
+**Fixed.** A failed assertion about an eight-bit variable showed `x = #xff` in the Go trace. Python showed `x = 255`. Go copied the SMT display spelling into the Ivy model. Translating the extracted value back produced an unconstrained symbol, so the solver could no longer establish that it equaled 255. Negative integers suffered the same problem with spellings such as `(- 7)`.
+
+Model extraction now reads exact numeral values from the solver. `TestHerbrandNumericValuesRoundTrip` constrains an integer, an eight-bit word, and a 128-bit word, then proves that the extracted values equal the originals. It also checks the reported model universes. The WebAssembly checker displayed `x = 255` for the failed assertion.

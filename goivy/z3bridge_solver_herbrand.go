@@ -530,12 +530,21 @@ func (h *HerbrandModel) mineInterpretedConstants(model *smt.Model, vocab []*Cons
 	}
 }
 
+// modelValueName gives numerals their Ivy spelling. The SMT printer uses
+// expressions such as (- 7) and #xff that Ivy would read as symbol names.
+func modelValueName(value smt.Z3Expr) string {
+	if value.IsNumeral() {
+		return value.NumeralString()
+	}
+	return value.String()
+}
+
 // constantFromZ3 converts a Z3 value back to an Ivy constant (as *lg.Const).
 // Used by SortUniverse, Check, getModelConstant where callers need .Name/.CSort.
 // Corresponds to Python's constant_from_z3.
 func constantFromZ3(sort Sort, z3val smt.Z3Expr) *Const {
 	xtracer.Trace("ivy_solver.py:997 constant_from_z3() ENTER sort=%v", sort)
-	s := z3val.String()
+	s := modelValueName(z3val)
 	if s == "true" {
 		return NewConst("true", Boolean)
 	}
@@ -550,7 +559,7 @@ func constantFromZ3(sort Sort, z3val smt.Z3Expr) *Const {
 // constant_from_z3 which returns ivy_logic.And()/ivy_logic.Or()).
 // Used by EvalToConstant where callers compare with truth.Equal(lg.True).
 func constantFromZ3Expr(sort Sort, z3val smt.Z3Expr) Expr {
-	s := z3val.String()
+	s := modelValueName(z3val)
 	if s == "true" {
 		return True // &LogicAnd{} — matches Python's ivy_logic.And()
 	}
