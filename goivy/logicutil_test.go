@@ -420,6 +420,32 @@ func TestSubstituteApply(t *testing.T) {
 	}
 }
 
+func TestLambdaApplySubstitutesPredicateParameter(t *testing.T) {
+	sig := logicutilMustFS(t, Boolean, Boolean)
+	p, _ := NewVariable("P", sig)
+	x, _ := NewVariable("X", Boolean)
+	q := NewConst("q", sig)
+	a := NewConst("a", Boolean)
+	lam, err := NewLambda([]*LogicVariable{p, x}, MustApply(p, x))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := LambdaApply(lam, []Expr{q, a})
+	if err != nil || !got.Equal(MustApply(q, a)) {
+		t.Fatalf("lambda application = %v, %v; want q(a)", got, err)
+	}
+}
+
+func TestSubstituteFunctionSymbolsSimultaneously(t *testing.T) {
+	sig := logicutilMustFS(t, Boolean, Boolean)
+	f, g := NewConst("f", sig), NewConst("g", sig)
+	a := NewConst("a", Boolean)
+	got, err := Substitute(MustApply(f, MustApply(g, a)), map[NodeKey]Expr{Key(f): g, Key(g): f})
+	if err != nil || !got.Equal(MustApply(g, MustApply(f, a))) {
+		t.Fatalf("swapping function symbols produced %v, %v; want g(f(a))", got, err)
+	}
+}
+
 func TestSubstituteAnd(t *testing.T) {
 	S := &UninterpretedSort{Name: "S"}
 	X, _ := NewVariable("X", S)

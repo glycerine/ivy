@@ -254,8 +254,10 @@ func substituteRec(t Expr, subs map[NodeKey]Expr) (Expr, error) {
 		return t, nil
 
 	case *Apply:
-		// Substitute in terms only, NOT in Func — matches Python substitute_ast
-		// which iterates ast.args (terms only) and preserves ast.func via clone.
+		fn, err := substituteRec(n.Func, subs)
+		if err != nil {
+			return nil, err
+		}
 		newTerms := make([]Expr, len(n.Terms))
 		for i, term := range n.Terms {
 			nt, err := substituteRec(term, subs)
@@ -264,7 +266,7 @@ func substituteRec(t Expr, subs map[NodeKey]Expr) (Expr, error) {
 			}
 			newTerms[i] = nt
 		}
-		return NewApply(n.Func, newTerms...)
+		return NewApply(fn, newTerms...)
 
 	case *Eq:
 		t1, err := substituteRec(n.T1, subs)
