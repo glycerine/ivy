@@ -445,3 +445,9 @@ Local safety checking now reuses the graph states it converted when translating 
 **Fixed.** The redundancy filter returned a diagram containing `~(0xfz = 0)` in an integer interpretation without reporting the invalid numeral. It had skipped the failing translation and queried a solver assumption with no associated formula. Python translates each negative fact before checking redundancy.
 
 The filter now returns the translation error. `TestModelExtractionReportsTranslationErrors` exercises the negative-fact path alongside the other model and diagram entry points.
+
+## Bounded graph safety required every assignment to violate an assertion
+
+**Fixed.** Given `assert checkpoint -> p(X)` and a state with `p(a)` and `~p(b)`, bounded checking declared the state safe. It negated the open formula before closing its variables and searched for a state satisfying `forall X. ~p(X)`. Local checking and Python's solver both identified the violation at `b`.
+
+Bounded safety now closes the assertion before negating it. `TestBoundedSafetyFindsOneViolatingAssignment` checks the mixed state and a control in which both nodes satisfy the assertion.

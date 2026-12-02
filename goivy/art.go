@@ -1501,12 +1501,12 @@ func (ag *AnalysisGraph) CheckBoundedSafety(state *State, bound *int) *SafetyRes
 		if lf.Formula == nil || (lf.Label != nil && lf.LabelName() != state.Label) {
 			continue
 		}
-		// Error condition is the negation of the assertion.
+		// One violating assignment suffices for a universally quantified assertion.
 		fmla, ok := lf.Formula.(Expr)
 		if !ok {
 			continue
 		}
-		errorCond := &LogicNot{Body: fmla}
+		errorCond := &LogicNot{Body: CloseFormula(fmla)}
 		cexArt := ag.BMC(state, errorCond, nil, bound)
 		if cexArt != nil {
 			labelStr := ""

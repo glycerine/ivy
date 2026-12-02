@@ -1437,6 +1437,35 @@ func TestGraphSafetyMatchesCompiledStateAssertionLabel(t *testing.T) {
 	}
 }
 
+func TestBoundedSafetyFindsOneViolatingAssignment(t *testing.T) {
+	mod, err := IvyFromString("#lang ivy1.6\ntype node = {a,b}\nrelation p(X:node)\nassert checkpoint -> p(X)\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	symbol := func(name string) *Const {
+		t.Helper()
+		s, err := mod.Sig.FindSymbol(name, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	pa, pb := MustApply(symbol("p"), symbol("a")), MustApply(symbol("p"), symbol("b"))
+	for _, test := range []struct {
+		pb   Expr
+		safe bool
+	}{{&LogicNot{Body: pb}, false}, {pb, true}} {
+		ag := NewAnalysisGraph(mod)
+		state := NewState(mod, NewClauses([]Expr{pa, test.pb}, nil, nil))
+		state.Label = "checkpoint"
+		ag.Add(state, nil)
+		result := ag.CheckBoundedSafety(state, nil)
+		if result.Err != nil || result.Safe != test.safe || (result.Art != nil) == test.safe {
+			t.Errorf("p(a) and %v: bounded safety=%+v, want safe=%t", test.pb, result, test.safe)
+		}
+	}
+}
+
 func TestArtGetHistoryWithPredecessor(t *testing.T) {
 	ag := testGraph()
 	registerAction(ag, "act")
