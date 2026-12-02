@@ -366,6 +366,10 @@ func InteractiveUpdr(tc *goivy.TacticsContext) iter.Seq[webui.FrontEndOperation]
 
 		// Python: bad_states = negate_clauses(ta.get_safety_property())
 		badStates := goivy.NegateClauses(tc.GetSafetyProperty())
+		if err := tc.CheckUPDRInitialState(frames[0], badStates); err != nil {
+			yield(&webui.ShowModal{Title: "Error", Children: []webui.Widget{&webui.LatexWidget{Text: err.Error()}}})
+			return
+		}
 
 		// Python: action = ta.get_big_action()
 		bigAction, err := goivy.GetBigActionWithError(tc.AG)

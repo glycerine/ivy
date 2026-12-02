@@ -136,3 +136,25 @@ func TestInteractiveUpdrInitialFrameError(t *testing.T) {
 		t.Errorf("error text does not mention Interactive UPDR: %q", lw.Text)
 	}
 }
+
+func TestInteractiveUpdrReportsUnsafeInitialState(t *testing.T) {
+	mod, err := goivy.IvyFromString("#lang ivy1.7\nvar p:bool\nafter init { p := false }\nexport action repair = { p := true }\ninvariant p\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ag := goivy.NewAnalysisGraph(mod)
+	ag.AddInitialState(mod.InitCond, nil)
+	tc := goivy.NewTacticsContext(ag, mod)
+	for op := range InteractiveUpdr(tc) {
+		modal, ok := op.(*webui.ShowModal)
+		if !ok || len(modal.Children) != 1 {
+			t.Fatalf("expected initial counterexample, got %T", op)
+		}
+		msg, ok := modal.Children[0].(*webui.LatexWidget)
+		if !ok || !strings.Contains(msg.Text, "counterexample in initial state") || len(ag.States) != 1 {
+			t.Fatalf("unexpected result before first export: %#v, frames=%d", msg, len(ag.States))
+		}
+		return
+	}
+	t.Fatal("missing initial counterexample")
+}

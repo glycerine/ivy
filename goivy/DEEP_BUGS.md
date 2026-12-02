@@ -355,3 +355,9 @@ State conversion now reuses the original predecessor for action steps and initia
 **Fixed.** The diagram for `~p` printed as `p = false`, yet the solver could satisfy that diagram with `p` true. Extraction had created a free Boolean symbol named `false`. The same error affected positive facts and Boolean arguments of relations. UPDR consequently reported a counterexample for a program whose initializer and only export both set `p := true`.
 
 Model facts now use Ivy's Boolean truth literals when reconstructing constants and ground relation arguments. `TestModelDiagramEntailsBooleanValues` checks the logical meaning of each diagram. `TestUPDRProvesPreservedBoolean` checks the full proof. Python's diagrams and checker agree on these cases.
+
+## UPDR proved an invariant that initialization violated
+
+**Fixed.** With `p := false` during initialization and an export that always repaired `p`, UPDR returned a proof of `invariant p` after constructing three frames. It first queried the bad states after an export. Python's checker failed the initialization obligation and passed the action-preservation obligation.
+
+Both UPDR entry points now check the initial frame, background theory, and bad-state condition together before extending the graph. They distinguish an initial counterexample from a solver error. `TestUPDRDetectsViolationBeforeFirstExport` and `TestInteractiveUpdrReportsUnsafeInitialState` verify that the failure is reported at depth zero.

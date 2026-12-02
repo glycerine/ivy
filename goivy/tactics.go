@@ -9,6 +9,8 @@ package goivy
 import (
 	"fmt"
 	"strings"
+
+	"github.com/glycerine/ivy/goivy/smt"
 )
 
 const tacticsCheckPrecondTrue = true
@@ -483,6 +485,31 @@ type UPDR struct {
 
 func (t *UPDR) Name() string { return "UPDR" }
 
+// CheckUPDRInitialState discharges the base case before any action or frame coverage.
+func (tc *TacticsContext) CheckUPDRInitialState(initial *State, bad *Clauses) error {
+	initialClauses := initial.Clauses
+	if initialClauses == nil {
+		initialClauses = TrueClauses(nil)
+	}
+	query := AndClausesTyped(initialClauses, tc.BackgroundTheoryClauses(), bad)
+	solver := NewSolver(tc.Mod, tc.modSolverOpts())
+	defer solver.Close()
+	constraint, err := solver.ClausesToZ3(query)
+	if err != nil {
+		return err
+	}
+	zs := solver.newZ3Solver()
+	zs.Assert(constraint)
+	result, err := solver.decideZ3(zs)
+	if err != nil {
+		return err
+	}
+	if result == smt.Sat {
+		return fmt.Errorf("UPDR: no invariant found (counterexample in initial state)")
+	}
+	return nil
+}
+
 func proofGoalNodeClausesKey(goal *ProofGoal) string {
 	if goal == nil {
 		return ""
@@ -527,6 +554,10 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 	if badStates == nil {
 		return false, fmt.Errorf("UPDR: no goal formula")
 	}
+	initFrame := frames[0]
+	if err := t.TC.CheckUPDRInitialState(initFrame, FormulaToClauses(badStates, nil)); err != nil {
+		return false, err
+	}
 
 	// Python: action = get_big_action()
 	action, err := GetBigActionWithError(t.TC.AG)
@@ -540,7 +571,6 @@ func (t *UPDR) Apply(goal *ProofGoal) (bool, error) {
 		t.TC.AG.Actions.Set(actionKey, action)
 	}
 
-	initFrame := frames[0]
 	lastFrame := frames[len(frames)-1]
 
 	maxIter := 100
