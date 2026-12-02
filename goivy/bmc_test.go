@@ -3,6 +3,7 @@ package goivy
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -281,6 +282,36 @@ print(json.dumps({
 	got := result.Trace.String()
 	if !strings.Contains(got, "fail") || !strings.Contains(got, "assert P") {
 		t.Fatalf("Go BMC assertion-failure trace lost fail_action content\nwant substrings: %q and %q\ngot:\n%s", "fail", "assert P", got)
+	}
+}
+
+func TestBMCReportsAssertionDepthAfterTheStep(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		initialValue Expr
+		wantDepth    int
+	}{
+		{"first step", True, 1},
+		{"second step", False, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mod := bmcTestModule()
+			p := NewConst("p", Boolean)
+			mod.Sig.Symbols.Set("p", &SymbolEntry{Sort: Boolean})
+			mod.Relations.Set(RelationKey("p", Boolean), Boolean)
+			mod.Actions.Set("initialize", NewAssignAction(p, tc.initialValue))
+			notP, err := NewNot(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			mod.Actions.Set("step", NewSequence(NewAssertAction(notP), NewAssignAction(p, True)))
+			mod.PublicActions.Set("step", true)
+			result := BMCCheckIsolate(DefaultConfig(mod, tc.wantDepth-1))
+			want := fmt.Sprintf("BMC with bound %d found an assertion failure", tc.wantDepth)
+			if !result.Found || result.Trace == nil || result.Depth != tc.wantDepth || result.Message != want {
+				t.Fatalf("got depth %d, message %q, want %q", result.Depth, result.Message, want)
+			}
+		})
 	}
 }
 

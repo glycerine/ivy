@@ -165,11 +165,12 @@ func BMCCheckIsolate(cfg *BMCConfig) *BMCResult {
 				return bmcErrorResult(fmt.Errorf("checking assertions after step %d: %w", n+1, err))
 			}
 			if safetyResult != nil {
-				msg := fmt.Sprintf("BMC with bound %d found an assertion failure", n)
+				depth := n + 1
+				msg := fmt.Sprintf("BMC with bound %d found an assertion failure", depth)
 				cfg.log("%s", msg)
 				return &BMCResult{
 					Found:   true,
-					Depth:   n,
+					Depth:   depth,
 					Trace:   safetyResult,
 					Message: msg,
 				}

@@ -89,3 +89,9 @@ The shared parser check records errors for the current input, including nested d
 **Fixed.** A file containing only `export action step = { assert false }` received a bounded `pass` in the browser without contacting the solver. Both Python Ivy and the native Go checker found an assertion failure. The browser returned early whenever the conjecture list was empty.
 
 The bounded checker now runs when actions or initializers need checking. `TestBoundedRunCheckChecksAssertionsWithoutInvariants` verifies a failing assertion, a passing assertion and a program with no obligations that still avoids a solver call.
+
+## Bounded assertion failures reported one transition too few
+
+**Fixed.** An assertion that first fails on the first call to `step` was reported at depth zero. When the first call established the failure condition for the second call, GoIvy reported depth one. Python Ivy reported depths one and two respectively. The counterexample trace already contained the failing step.
+
+The BMC result and its diagnostic now count the failing transition. `TestBMCReportsAssertionDepthAfterTheStep` checks both depths and the presence of the trace.
