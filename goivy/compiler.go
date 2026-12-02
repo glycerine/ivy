@@ -1784,67 +1784,17 @@ func (c *Compiler) CompileTactic(node Node) (Node, error) {
 		return n, nil
 
 	case *IfTactic:
-		// Python: compile_if_tactic compiles condition with sort inference,
-		// then recursively compiles both branches.
-		cond, err := c.SortifyWithInference(n.Cond)
-		if err != nil {
-			// If sort inference fails, fall back to compiling normally
-			cond, err = c.Thing(n.Cond)
-			if err != nil {
-				return n, nil // return unchanged on error
-			}
-		}
-		thenBranch, err := c.CompileTactic(n.Then)
-		if err != nil {
-			return n, nil
-		}
-		elseBranch, err := c.CompileTactic(n.Else)
-		if err != nil {
-			return n, nil
-		}
-		// Wrap the compiled condition as an AST node for Clone
-		condWrapper := c.Module.Cfg.AstCfg.NewCompiledNode(cond)
-		return n.Clone([]Node{condWrapper, thenBranch, elseBranch}), nil
+		return c.CompileIfTactic(n)
 
 	case *PropertyTactic:
-		// Python: compile_property_tactic
-		// prop = self.args[0] (not compiled)
-		// name = self.args[1]: if not NoneAST, compile name args with UnsortedContext
-		// proof = self.args[2].compile()
-		prop := n.Prop
-		name := n.PName
-		if _, isNone := name.(*NoneAST); !isNone && name != nil {
-			// Compile name's args with unsorted context
-			if atom, ok := name.(*Atom); ok {
-				compiledTerms := make([]Node, len(atom.Terms))
-				for i, arg := range atom.Terms {
-					compiled, err := c.Thing(arg)
-					if err != nil {
-						compiledTerms[i] = arg
-						continue
-					}
-					compiledTerms[i] = c.Module.Cfg.AstCfg.NewCompiledNode(compiled)
-				}
-				name = &Atom{Base: atom.Base, Rep: atom.Rep, Terms: compiledTerms, ASort: atom.ASort}
-			}
-		}
-		proof, err := c.CompileTactic(n.Proof)
-		if err != nil {
-			proof = n.Proof
-		}
-		return &PropertyTactic{Base: n.Base, Prop: prop, PName: name, Proof: proof}, nil
+		return c.CompilePropertyTactic(n)
 
 	case *TacticTactic:
 		// Python: compile_tactic_tactic returns self.clone(self.args)
 		return n.Clone(n.Args()), nil
 
 	case *ProofTactic:
-		// Python: compile_proof_tactic compiles label and proof
-		proof, err := c.CompileTactic(n.Proof)
-		if err != nil {
-			proof = n.Proof
-		}
-		return &ProofTactic{Base: n.Base, TLabel: n.TLabel, Proof: proof}, nil
+		return c.CompileProofTactic(n)
 
 	// --- Types WITHOUT compile overrides in Python ---
 	// These go through thing() -> cmpl() = other_thing() in Python.

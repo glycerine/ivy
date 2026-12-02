@@ -119,3 +119,9 @@ Instantiation now uses the structural formula key. `TestAutoInstDeduplicatesByTy
 **Fixed.** Python Ivy proves `r(b)` from the explicit axiom `r(X)` with `trigger ax with r(X)`. GoIvy reported a failed property. The tactic kept only terms that were already compiled logic expressions and silently dropped the parser’s application nodes. Malformed triggers reached the solver as well.
 
 The tactic now compiles and sort-checks every term using the goal’s local vocabulary. `TestAutoInstCompilesParsedTriggers` checks a successful proof, an unmatched trigger, an unknown symbol and a wrong-arity application. The native checker agrees with Python on all four outcomes and locates both invalid terms on the proof line.
+
+## Nested proofs lost compilation errors
+
+**Fixed.** A proof containing `if missing {} else {}` reported that its condition could not be converted to a logic node. Within a labeled proof, the checker could report a missing goal instead. Python Ivy reports the unknown symbol at its source location in both cases. Go’s tactic dispatcher discarded errors and returned the uncompiled syntax.
+
+The dispatcher now calls the existing conditional, property and labeled-proof compilers, which propagate the original error. `TestCheckReportsNestedProofCompilationErrors` checks name resolution, sort inference, both conditional branches, a property subproof and a labeled subproof through the checker entry point.

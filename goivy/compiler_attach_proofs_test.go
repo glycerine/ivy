@@ -168,6 +168,25 @@ func TestCompileLabeledProofCreatesPlaceholderBeforeCompilingTactics(t *testing.
 	}
 }
 
+func TestCheckReportsNestedProofCompilationErrors(t *testing.T) {
+	for _, tc := range []struct{ name, step, message string }{
+		{"condition", "if missing {} else {}", "unknown symbol: missing"},
+		{"inference", "if X = Y {} else {}", "cannot infer sort"},
+		{"then", "if true { if missing {} else {} } else {}", "unknown symbol: missing"},
+		{"else", "if true {} else { if missing {} else {} }", "unknown symbol: missing"},
+		{"labeled", "proof [absent] { if missing {} else {} }", "unknown symbol: missing"},
+		{"cut", "property [p] true { if missing {} else {} }", "unknown symbol: missing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "#lang ivy1.8\nproperty [goal] true\nproof {\n" + tc.step + "\n}\n"
+			err := StartSourceWithConfig("nested.ivy", source, NewConfig())
+			if err == nil || !strings.Contains(err.Error(), tc.message) || !strings.Contains(err.Error(), "line 4") {
+				t.Fatalf("got %v, want %q at line 4", err, tc.message)
+			}
+		})
+	}
+}
+
 // Test 5: Duplicate label → error.
 func TestAttachProofs_DuplicateLabelErrors(t *testing.T) {
 	mod := New()
