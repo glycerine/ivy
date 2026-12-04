@@ -807,6 +807,64 @@ func TestEncoderEncodeEquality(t *testing.T) {
 	}
 }
 
+// Python's Encoder.encode_equality (ivy_mc.py) uses n = 2**len(eterms[0]) for
+// sorts that are neither enumerated nor ranges, and still emits the
+// gebin(e, n-1) saturation gates for them. The AIGER text handed to ABC must
+// match Python gate for gate, so Boolean and bit-vector equalities must emit
+// those gates as well.
+func TestEncoderEqEmitsPythonSaturationGates(t *testing.T) {
+	p := NewConst("p", Boolean)
+	q := NewConst("q", Boolean)
+	enc := NewEncoder([]*Const{p, q}, nil, nil)
+	res, err := enc.Eval(&Eq{T1: p, T2: q}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Inputs: p[0]=2, q[0]=4, %%bogus%%=6; the first gate is 8.
+	wantGates := [][3]int{
+		{8, 2, 4},    // iff: p & q
+		{10, 3, 5},   // iff: ~p & ~q
+		{12, 9, 11},  // iff: or of the two, as ~(~a & ~b) -> literal 13
+		{14, 2, 1},   // gebin([p], 1) = andl(p, true)
+		{16, 4, 1},   // gebin([q], 1) = andl(q, true)
+		{18, 14, 16}, // alt = andl of the two gebins
+		{20, 12, 19}, // orl(eqs, alt) -> literal 21
+	}
+	if len(res) != 1 || res[0] != 21 {
+		t.Fatalf("Boolean equality literal = %v, want [21]", res)
+	}
+	if fmt.Sprint(enc.Sub.Gates) != fmt.Sprint(wantGates) {
+		t.Fatalf("Boolean equality gates =\n%v\nwant\n%v", enc.Sub.Gates, wantGates)
+	}
+
+	// A 2-bit bit-vector: n = 2**2, so gebin(e, 3) is andl(lo, true) then
+	// andl(hi, that) for each side.
+	word := &UninterpretedSort{Name: "word"}
+	x := NewConst("x", word)
+	y := NewConst("y", word)
+	enc2 := NewEncoder([]*Const{x, y}, nil, nil, map[string]interface{}{"word": "bv[2]"})
+	res2, err := enc2.Eval(&Eq{T1: x, T2: y}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Inputs: x[0]=2, x[1]=4, y[0]=6, y[1]=8, %%bogus%%=10; first gate is 12.
+	wantGates2 := [][3]int{
+		{12, 2, 6}, {14, 3, 7}, {16, 13, 15}, // iff(x[0], y[0]) -> 17
+		{18, 4, 8}, {20, 5, 9}, {22, 19, 21}, // iff(x[1], y[1]) -> 23
+		{24, 17, 23},             // eqs
+		{26, 4, 1}, {28, 2, 26}, // gebin(x, 3)
+		{30, 8, 1}, {32, 6, 30}, // gebin(y, 3)
+		{34, 28, 32}, // alt
+		{36, 25, 35}, // orl(eqs, alt) -> literal 37
+	}
+	if len(res2) != 1 || res2[0] != 37 {
+		t.Fatalf("bit-vector equality literal = %v, want [37]", res2)
+	}
+	if fmt.Sprint(enc2.Sub.Gates) != fmt.Sprint(wantGates2) {
+		t.Fatalf("bit-vector equality gates =\n%v\nwant\n%v", enc2.Sub.Gates, wantGates2)
+	}
+}
+
 func TestEncoderEncodeIte(t *testing.T) {
 	enc := NewEncoder(nil, nil, nil)
 	x := enc.BinEnc(5, 3)

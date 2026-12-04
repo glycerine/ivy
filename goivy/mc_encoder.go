@@ -536,8 +536,14 @@ func (e *Encoder) evalRec(expr Expr, getdef GetDefFunc) ([]int, error) {
 			}
 			return e.encodeEqualityAtMax(upper, lhs, rhs), nil
 		default:
-			// Every bit pattern is distinct for bit-vectors and Booleans.
-			return []int{e.Sub.Andl(e.IffMulti(lhs, rhs)...)}, nil
+			// Python encode_equality: n = 2**len(eterms[0]) for every sort that
+			// is neither enumerated nor a range (Booleans and bit-vectors), and
+			// the gebin(e, n-1) saturation gates are emitted for those too.
+			// They are logically redundant there, but they are part of the
+			// AIGER text, so they must be emitted to match Python gate for gate.
+			upper := new(big.Int).Lsh(big.NewInt(1), uint(len(lhs)))
+			upper.Sub(upper, big.NewInt(1))
+			return e.encodeEqualityAtMax(upper, lhs, rhs), nil
 		}
 
 	default:
