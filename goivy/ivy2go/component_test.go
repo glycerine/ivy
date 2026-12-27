@@ -73,3 +73,33 @@ export acquire
 		t.Error("solver errors silently discarded as unsatisfiable")
 	}
 }
+
+func TestComponentInputConstraints(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gate.ivy")
+	if err := os.WriteFile(path, []byte(`#lang ivy1.7
+individual full : bool
+after init {full := false}
+action put(x:bool,y:bool) = {
+    require ~full;
+    require y = x;
+    full := true;
+    assert false
+}
+export put
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := CompileAndGenerate(path, map[string]string{"target": "gen", "package": "oracle"}, Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, api, found := strings.Cut(out.Files["actions.go"], "func IvyInputConstraints(")
+	if !found {
+		t.Fatal("missing generator input constraints")
+	}
+	for _, part := range []string{`case "ExtPut":`, `goivy.NewConst("full", goivy.Boolean)`, `T1: __in1, T2: __in0`, `[]*goivy.Const{__in0, __in1}`} {
+		if !strings.Contains(api, part) {
+			t.Errorf("missing %q in %s", part, api)
+		}
+	}
+}

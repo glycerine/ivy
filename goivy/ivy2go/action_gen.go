@@ -323,6 +323,7 @@ func (g *Generator) emitActionGenStructs(w *goWriter) {
 		g.Ctx.AddImport("actions", g.Config.GoivyImportPath, "")
 		g.Ctx.AddImport("actions", "fmt", "")
 	}
+	var plans []*actionGenPlan
 	for _, name := range g.actionGenNames() {
 		act, _ := g.Mod.Actions.Get2(name)
 		if act == nil {
@@ -331,7 +332,53 @@ func (g *Generator) emitActionGenStructs(w *goWriter) {
 		plan := g.buildActionGenPlan(name, act)
 		g.emitActionGenStructDecl(w, plan)
 		g.emitActionGen(w, plan)
+		plans = append(plans, plan)
 	}
+	if g.Config.Target == "gen" && len(plans) > 0 {
+		g.emitInputConstraints(w, plans)
+	}
+}
+
+// emitInputConstraints exposes the entry relation for external test drivers.
+// Preserve the original parameter order and all equalities, including ones
+// the built-in generator normally removes and computes after solving.
+func (g *Generator) emitInputConstraints(w *goWriter, plans []*actionGenPlan) {
+	w.line("// IvyInputConstraints returns the current state and action guard,")
+	w.line("// and the input symbols in the order accepted by the action method.")
+	w.linef("func IvyInputConstraints(state *%s, method string) (*goivy.Clauses, []*goivy.Const, error) {", g.StateTypeName)
+	w.line("switch method {")
+	for _, plan := range plans {
+		w.linef("case %q:", goExportedName(plan.name))
+		params := plan.actionParams()
+		names := make([]string, len(params))
+		declarations := make([]string, len(params))
+		supported := !plan.fallback && plan.preFmla != nil
+		for i, p := range params {
+			sort, ok := g.reifySortAsGoCode(p.CSort)
+			if !ok {
+				supported = false
+				break
+			}
+			names[i] = fmt.Sprintf("__in%d", i)
+			declarations[i] = fmt.Sprintf("%s := goivy.NewConst(%q, %s)", names[i], "__"+p.Name, sort)
+		}
+		if supported {
+			terms := append([]goivy.Expr{plan.preFmla}, plan.paramDefs...)
+			guard, ok := g.reifyExprAsGoCode(&goivy.LogicAnd{Terms: terms}, params)
+			if ok {
+				for _, decl := range declarations {
+					w.line(decl)
+				}
+				w.linef("return conjClauses(stateFactsAsClauses(state), %s), []*goivy.Const{%s}, nil", guard, strings.Join(names, ", "))
+				continue
+			}
+		}
+		w.line(`return nil, nil, fmt.Errorf("cannot represent input constraints for %s", method)`)
+	}
+	w.line("}")
+	w.line(`return nil, nil, fmt.Errorf("unknown Ivy action %s", method)`)
+	w.line("}")
+	w.blank()
 }
 
 // emitActionGenStructDecl emits the struct declaration with one
