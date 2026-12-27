@@ -191,7 +191,7 @@ action unset = {
 	if !strings.Contains(actions, "preClauses := conjClauses(facts, preFmla)") {
 		t.Errorf("generate() should conjoin facts with the precondition formula:\n%s", actions)
 	}
-	if !strings.Contains(actions, "modelResult, _ = g.sol.GetModelClauses(preClauses)") {
+	if !strings.Contains(actions, "modelResult, solveErr = g.sol.GetModelClauses(preClauses)") {
 		t.Errorf("generate() should hand preClauses to the solver:\n%s", actions)
 	}
 	if !strings.Contains(actions, "if modelResult == nil {") {

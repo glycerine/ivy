@@ -233,6 +233,7 @@ type IsolateConfig struct {
 	KeepDestructors       bool
 	IsolateMode           string
 	CompileWithInvariants bool
+	ExportEntryGuards     bool // include leading action guards in solver input generation
 	AssumeInvariants      bool
 	InterpretAllSorts     bool
 	NumIsolateParams      int

@@ -64,7 +64,9 @@ func CompileAndGenerateAll(filename string, params map[string]string, cfg Config
 			isoMod.Cfg = goivy.NewConfig()
 		}
 		isoMod.Cfg.Isolate = isolate
-		if cfg.Target == "repl" && languageVersionAtLeast(isoMod, "1.7") {
+		// Class shares REPL emission, but a library must retain the
+		// component's obligations instead of extracting its environment.
+		if cfg.RequestedTarget == "repl" && languageVersionAtLeast(isoMod, "1.7") {
 			if iso, ok := isoMod.Isolates.Get2(isolate); ok && iso != nil && !iso.IsExtract() {
 				iso.Kind = "extract"
 				iso.WithArgs = len(iso.Elems)
@@ -302,6 +304,7 @@ func applySessionParameters(mod *goivy.Module, cfg Config) {
 		isoCfg.ConeOfInfluence = false
 		isoCfg.CreateImports = true
 		isoCfg.EnforceAxioms = true
+		isoCfg.ExportEntryGuards = cfg.Target == "test" || cfg.Target == "gen"
 		isoCfg.AssumeInvariants = false
 		if cfg.Target == "test" {
 			isoCfg.IsolateMode = "test"

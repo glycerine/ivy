@@ -136,6 +136,37 @@ func AddMixins(mod *Module, actname string, action ActionsAction, useMixin func(
 // the isolate package.
 type IsolateMixinIface = MixinDef
 
+// exportEntryGuards retains the caller's obligations before the first
+// effect or component check. Including the rest of the body in the solver
+// query could rule out precisely the inputs that expose a failing assert.
+// Before mixins are prepended later, in execution order.
+func exportEntryGuards(action ActionsAction, mod *Module) ActionsAction {
+	guards := NewSequence()
+	guards.SetLineno(action.GetLineno())
+	CopyFormalsTo(action, guards)
+	var collect func(ActionsAction) bool
+	collect = func(a ActionsAction) bool {
+		switch node := a.(type) {
+		case *LogicSequence:
+			for _, child := range node.Elems {
+				sub, ok := child.(ActionsAction)
+				if !ok || !collect(sub) {
+					return false
+				}
+			}
+		case *LogicRequiresAction:
+			guards.Elems = append(guards.Elems, AssertToAssume(node, makeKindSet("require"), mod.Cfg.IuCfg))
+		case *LogicAssumeAction:
+			guards.Elems = append(guards.Elems, node)
+		default:
+			return false
+		}
+		return true
+	}
+	collect(action)
+	return guards
+}
+
 // SummarizeAction creates an abstract version of an action: just formals,
 // no body. In "check" mode, in/out parameters are havoced.
 func SummarizeAction(action ActionsAction, isoCfg ...*IsolateConfig) ActionsAction {
@@ -655,6 +686,8 @@ func IsolateComponent(mod *Module, isolateName string, extraWith []string, extra
 		if !ver || delegates[actname] {
 			act = AssertToAssume(action, makeKindSet("assert", "require"), mod.Cfg.IuCfg)
 			act = PrefixCalls(act, "ext:")
+		} else if isoCfg.ExportEntryGuards {
+			act = exportEntryGuards(action, mod)
 		} else {
 			act = EmptyClone(action)
 		}
